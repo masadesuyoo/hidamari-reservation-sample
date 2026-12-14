@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>美容室ひだまり 予約（サンプル）</title>
+<meta name="claude:search" content="架空の美容室の予約受付と予約管理のWebアプリのサンプル。お客様はスマホでメニュー・担当・日時を選んで予約し、お店は週のカレンダーと一覧で予約を確認・状態の変更・電話予約の入力・CSV出力ができる。白地のシンプルな予約画面と、色分けした週のカレンダーの管理画面。">
+<style>
+:root{--navy:#1F3A5F;--blue:#0A68F0;--line:#e3e6eb;--ink:#1a1a1a;--muted:#6b7280;--err:#c0262d;--pri:#1F3A5F}
+body[data-theme=admin]{--pri:#0A68F0}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#eef0f4;color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif}
+body.noscroll{overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,p{margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ic{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---- いちばん上の細い帯 ---- */
+.band{background:#e6e9ef;color:#566074;font-size:11px;padding:2px 12px;display:flex;flex-wrap:wrap;gap:0 14px;align-items:center;justify-content:space-between;line-height:1.35}
+.band p{flex:1 1 320px}
+.band nav{display:flex;gap:4px}
+.band nav a{position:relative;text-decoration:none;display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:12px;font-size:11px;color:#3b4557;border:1px solid #c5cbd6;background:#f6f7fa}
+.band nav a:before{content:"";position:absolute;inset:-10px -2px}
+.band nav a.on{background:#3b4557;color:#fff;border-color:#3b4557}
+.band .sh{display:none}
+
+/* ---- 共通の部品 ---- */
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 16px;border-radius:8px;border:1px solid #cfd4dc;background:#fff;color:#222;font-weight:600;font-size:13px;text-decoration:none}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.danger{border-color:var(--err);color:var(--err)}
+.btn.sm{padding:0 12px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.hint{color:var(--muted);font-size:12px;margin:4px 0 0}
+.sub2{font-size:13px;color:var(--muted)}
+.err{color:var(--err);font-size:13px;margin:4px 0 0}
+.err:empty{display:none}
+.notice{background:#fff4e5;border:1px solid #f0c27b;color:#7a4a00;border-radius:8px;padding:10px 12px;margin:12px 16px 0;font-size:14px}
+.st{display:inline-block;padding:1px 10px;border-radius:99px;font-size:12px;font-weight:bold;white-space:nowrap}
+.st.reserved{background:#dbe9fd;color:#144a9c}
+.st.visited{background:#d9f2e5;color:#136a3f}
+.st.cancelled{background:#e5e8ec;color:#56616f}
+.st.noshow{background:#fbdcdc;color:#a01c22}
+input[type=text],input[type=tel],input[type=email],input[type=password],input[type=number],input[type=date],select,textarea{width:100%;min-height:38px;padding:6px 10px;border:1px solid #cfd4dc;border-radius:8px;background:#fff;font-size:14px}
+input:focus,select:focus,textarea:focus{outline:2px solid rgba(10,104,240,.35);outline-offset:0}
+textarea{min-height:90px;resize:vertical}
+input[aria-invalid=true],textarea[aria-invalid=true],select[aria-invalid=true]{border-color:var(--err);background:#fff6f6}
+.fld{margin:0 0 14px}
+.fld>label,.fld>.lb{display:block;font-weight:700;font-size:13px;margin-bottom:4px}
+.req,.opt{font-size:11px;font-weight:normal;border-radius:4px;padding:1px 6px;margin-left:6px}
+.req{background:var(--err);color:#fff}.opt{background:#e8ebf0;color:var(--muted)}
+.radios{display:flex;gap:10px;flex-wrap:wrap}
+.radios label{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 14px;background:#fff;border:1px solid #cfd4dc;border-radius:8px;font-weight:normal}
+.radios input{width:auto;min-height:0}
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 14px}
+.empty{padding:24px;text-align:center;color:var(--muted)}
+dl.kv{display:grid;grid-template-columns:7.5em 1fr;gap:6px 10px;margin:0;font-size:14px}
+dl.kv dt{color:var(--muted)}
+dl.kv dd{margin:0;word-break:break-all;white-space:pre-wrap}
+.nav{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+.nav .grow{flex:1}
+.ov{position:fixed;inset:0;background:rgba(15,25,45,.45);z-index:50;display:flex;justify-content:center;align-items:flex-start;padding:16px;overflow:auto}
+.dlg{background:#fff;border-radius:14px;padding:22px;width:min(640px,100%);margin:auto 0;outline:none;box-shadow:0 20px 50px rgba(15,25,45,.3)}
+.dlg h2{font-size:18px;font-weight:700;margin-bottom:12px}
+.dlg h3{font-size:14px;margin-bottom:6px}
+.stbtns{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.stbtns .btn[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:#fff}
+.hist{margin-top:14px}
+.toast{position:fixed;left:50%;top:12px;transform:translateX(-50%) translateY(-20px);background:#222;color:#fff;padding:10px 18px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;z-index:80;max-width:90vw;font-size:14px}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.toast.bad{background:var(--err)}
+.pop{position:fixed;z-index:60;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(15,25,45,.18);padding:6px;min-width:190px}
+.pop button{display:block;width:100%;text-align:left;min-height:44px;padding:0 12px;border:0;background:none;border-radius:6px;font-size:15px}
+.pop button:hover{background:#f1f3f7}
+.foot{font-size:12px;color:var(--muted);text-align:center;padding:28px 16px 24px;line-height:1.6}
+
+/* ---- 表（予約一覧・お客様・ホーム） ---- */
+.tw{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #eceef2;font-size:13px;vertical-align:top}
+th{background:#f6f7fa;color:#555;font-weight:600;white-space:nowrap}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#f5f9ff}
+td small{display:block;color:var(--muted)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.bar select,.bar input{width:auto;min-width:0}
+.bar .grow{flex:1 1 200px}
+
+/* ---- お客様の画面（案のスマホの中） ---- */
+.cust{max-width:480px;margin:0 auto;background:#fff;min-height:calc(100vh - 32px);position:relative;display:flex;flex-direction:column;color:#111}
+@media(min-width:520px){.cust{box-shadow:0 0 0 1px #e1e4ea}}
+.hd{display:flex;align-items:center;gap:10px;padding:14px 16px 0;flex:none}
+.hd .sp{flex:1}
+.mark{width:44px;height:44px;border-radius:12px;background:var(--navy);color:#fff;font-size:22px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.shopn{font-size:17px;font-weight:700;color:var(--navy)}
+.hb{width:44px;height:44px;border:0;background:none;display:flex;flex-direction:column;justify-content:center;gap:6px;align-items:center}
+.hb i{display:block;width:26px;height:2.5px;background:#111;border-radius:2px}
+.backb{width:44px;height:44px;border:0;background:#f1f1f1;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.backb svg{width:22px;height:22px}
+.pbody{flex:1;padding-bottom:20px}
+.pbody.hasbar{padding-bottom:120px}
+.list{padding:8px 16px 0}
+.item{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:18px 0;border:0;border-bottom:1px solid #e8e8e8;background:none}
+.item .nm{font-size:18px;font-weight:700;line-height:1.3}
+.item .sub{font-size:15px;color:#666;margin-top:5px}
+.item .sub2{font-size:13px;color:#8a8a8a;margin-top:3px}
+.item .av{width:44px;height:44px;border-radius:50%;background:#efefef;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;flex:none;color:var(--navy)}
+.item .av svg{width:22px;height:22px;color:var(--navy)}
+.h2{font-size:28px;font-weight:800;letter-spacing:-.01em;padding:20px 16px 0}
+.cust .hint{font-size:15px;color:#666;padding:6px 16px 0;margin:0}
+.mrow{display:flex;justify-content:space-between;align-items:center;padding:20px 16px 0}
+.mrow .h2{padding:0}
+.mrow .bs{display:flex;gap:8px}
+.sqb{width:44px;height:44px;border-radius:8px;background:#f1f1f1;border:0;display:flex;align-items:center;justify-content:center}
+.sqb:disabled{opacity:.45;cursor:not-allowed}
+.sqb svg{width:20px;height:20px;stroke-width:2}
+.week{display:flex;gap:2px;padding:20px 12px 0}
+.dayb{flex:1;min-width:0;height:76px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:15px;border:1.5px solid transparent;background:none}
+.dayb small{font-size:14px;color:#666}
+.dayb b{font-weight:500;font-size:17px}
+.dayb em{font-style:normal;font-size:12px;color:#8a8a8a;height:16px;line-height:16px}
+.dayb.today{border-color:#d9d9d9}
+.dayb.tri em{color:#c27a00;font-weight:700}
+.dayb.sel{background:var(--navy);color:#fff}
+.dayb.sel small,.dayb.sel em{color:#fff}
+.dayb:disabled,.dayb:disabled small,.dayb:disabled em{color:#c6c6c6;cursor:not-allowed}
+.tz{margin:20px 16px 0;padding-top:14px;border-top:1px solid #e8e8e8;text-align:center;font-size:14px;color:#777}
+.dayh{font-size:20px;font-weight:800;padding:22px 16px 0}
+.zone{padding:18px 16px 0}
+.zone .zl{font-size:15px;color:#222}
+.zone .none{font-size:18px;color:#999;margin-top:8px}
+.cust .times{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.tm{height:48px;border-radius:8px;background:#f1f1f1;border:0;font-size:17px;font-weight:700}
+.tm.sel{background:var(--navy);color:#fff}
+.tm:disabled{background:#f7f7f7;color:#c2c2c2;font-weight:400;cursor:not-allowed}
+.cbar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(480px,100%);background:#fff;border-radius:26px 26px 0 0;box-shadow:0 -4px 18px rgba(0,0,0,.12);padding:18px 20px 22px 24px;display:flex;align-items:center;gap:10px;z-index:20}
+.cbar .bl{display:flex;flex-direction:column;min-width:0}
+.cbar .bn{font-size:18px;font-weight:700}
+.cbar .bs2{font-size:12px;color:#777}
+.cbar .bp{font-size:18px;font-weight:600;margin-left:auto}
+.cbar .pen{width:44px;height:44px;border:0;background:none;display:flex;align-items:center;justify-content:center}
+.cbar .pen svg{width:26px;height:26px;color:#777}
+.ctitle{text-align:center;padding-top:14px}
+.ctitle b{font-size:24px;font-weight:800;display:block}
+.ctitle span{font-size:15px;color:#777}
+.cust .card{margin:22px 16px 0;border:1px solid #e3e3e3;border-radius:12px;padding:16px;display:flex;align-items:center;gap:14px;width:calc(100% - 32px);text-align:left;background:#fff}
+.card .ci{width:56px;height:56px;border-radius:8px;background:#f1f1f1;display:flex;align-items:center;justify-content:center;flex:none}
+.card .ci svg{width:26px;height:26px;stroke-width:2}
+.card .tx{flex:1;min-width:0}
+.card .t1{font-size:18px;font-weight:700}
+.card .t2{font-size:15px;color:#555;margin-top:3px}
+.card .t3{font-size:14px;color:#777;margin-top:2px}
+.card .chev{width:38px;height:38px;border-radius:50%;background:#f1f1f1;display:flex;align-items:center;justify-content:center;flex:none}
+.card .chev svg{width:18px;height:18px;stroke-width:2.2}
+.hr{height:1px;background:#e8e8e8;margin:22px 16px 0}
+.sech{display:flex;justify-content:space-between;align-items:center;padding:22px 16px 0}
+.sech b{font-size:24px;font-weight:800}
+.lnk{font-size:17px;font-weight:700;color:#4a5a73;background:none;border:0;min-height:44px;padding:0 4px}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px 16px 0}
+.f1{padding:12px 16px 0}
+.cust .in{width:100%;height:56px;border:1.5px solid #d3d3d3;border-radius:10px;padding:0 16px;font-size:17px;background:#fff;outline:0}
+.cust .in::placeholder{color:#8f8f8f}
+.cust .in:focus{border-color:var(--navy);outline:0}
+.cust .in[aria-invalid=true]{border-color:var(--err);background:#fff6f6}
+.cust textarea.in{height:110px;padding:14px 16px;resize:none}
+.cust .err{margin-top:6px;padding:0 2px}
+.cust .f2+.err{padding:4px 18px 0}
+.pills{display:flex;gap:10px;margin-top:6px}
+.pills button{flex:1;height:52px;border-radius:10px;border:1.5px solid #d3d3d3;background:#fff;font-size:16px;font-weight:600}
+.pills button[aria-pressed=true]{border-color:var(--navy);background:var(--navy);color:#fff}
+.lb2{font-size:15px;color:#555}
+.cnt{font-size:13px;color:#777;text-align:right;margin:4px 2px 0}
+.sbtn{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(480px,100%);padding:14px 16px 20px;background:#fff;z-index:20;box-shadow:0 -4px 16px rgba(0,0,0,.06)}
+.sbtn button{width:100%;height:58px;border-radius:12px;background:var(--navy);color:#fff;font-size:18px;font-weight:700;border:0}
+.done{text-align:center;padding:16px 16px 0}
+.done .ck2{width:84px;height:84px;border-radius:50%;background:var(--navy);margin:0 auto;display:flex;align-items:center;justify-content:center}
+.done .ck2 svg{width:42px;height:42px;stroke:#fff;stroke-width:3.4}
+.done h3{font-size:26px;font-weight:800;margin-top:14px}
+.done .lb{font-size:15px;color:#777;margin-top:14px}
+.done .cd{font-size:40px;font-weight:800;letter-spacing:.06em;margin-top:2px;color:var(--navy)}
+.done .ex{font-size:14px;color:#666;margin-top:8px;line-height:1.6}
+.rcard{margin:16px 16px 0;border:1px solid #e3e3e3;border-radius:12px;padding:6px 16px;text-align:left}
+.rcard>div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #eee;font-size:16px}
+.rcard>div:last-child{border:0}
+.rcard span{color:#777;flex:none}
+.rcard b{font-weight:700;text-align:right;word-break:break-all;white-space:pre-wrap}
+.gbtn{display:block;margin:16px 16px 0;width:calc(100% - 32px);height:52px;border-radius:10px;background:#f1f1f1;border:0;font-size:17px;font-weight:700}
+.gbtn.danger{background:#fff;border:1.5px solid var(--err);color:var(--err)}
+.cust .lab{display:block;font-size:14px;font-weight:700;color:#444;margin:0 0 6px}
+
+/* ---- 管理画面（案のノートパソコンの中） ---- */
+.adm{background:#fff;min-height:calc(100vh - 32px);font-size:13px;color:#222;display:flex;flex-direction:column}
+.atabs{display:flex;align-items:center;gap:6px;padding:0 18px;min-height:52px;border-bottom:1px solid #e8eaee;flex:none;overflow-x:auto}
+.atab{border:0;background:none;font-size:13px;padding:0 14px;height:34px;border-radius:8px;font-weight:500;white-space:nowrap;color:#333}
+.atab.on{background:#eceef2;font-weight:700}
+.atabs .sp,.tools .sp{flex:1}
+.cbtn{width:34px;height:34px;border:1px solid #d9dde3;border-radius:50%;background:#fff;display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0}
+.cbtn svg{width:16px;height:16px;color:#333}
+.tools{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid #e8eaee;position:relative;flex-wrap:wrap}
+.pill{height:34px;padding:0 14px;border:1px solid #cfd4dc;border-radius:8px;font-size:13px;font-weight:600;color:var(--blue);background:#fff}
+.ttl{font-size:18px;font-weight:700;margin-left:6px}
+.arr{border:0;background:none;font-size:22px;width:30px;height:34px;color:#333;padding:0;line-height:1}
+.seg{display:flex;gap:2px;position:absolute;left:50%;transform:translateX(-50%)}
+.seg button{border:0;background:none;font-size:13px;padding:0 12px;height:34px;border-radius:8px;font-weight:600;color:#333}
+.seg button.on{background:#e6f0fe;color:var(--blue)}
+.tools select.sel{width:78px;height:34px;min-height:34px;border-radius:8px;padding:0 8px;font-size:13px}
+.addbtn{height:34px;padding:0 16px;background:var(--blue);color:#fff;border:0;border-radius:17px;font-weight:700;font-size:13px}
+.fbtn{display:none}
+.amain{flex:1;display:flex;min-height:0}
+.acal{flex:1;min-width:0}
+.info{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 16px;background:#f6f7fa;border-bottom:1px solid #eceef2;font-size:12px;color:#555}
+.info.warn{background:#fff7e8;color:#7a4a00}
+.info .chips{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+.info .btn{min-height:28px;font-size:12px;padding:0 10px}
+.cscroll{overflow-x:auto}
+.cgrid{min-width:780px}
+.chead{display:grid;grid-template-columns:56px repeat(var(--n),minmax(0,1fr));border-bottom:1px solid #eceef2}
+.chead .c{text-align:center;padding:8px 0 6px;min-height:56px;border-left:1px solid transparent}
+.chead .dn{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:30px;border-radius:15px;padding:0 8px;font-size:15px;font-weight:500;border:0;background:none;gap:3px}
+.chead .dn small{font-size:11px;color:#777;font-weight:400}
+.chead .today .dn{background:var(--blue);color:#fff}
+.chead .today .dn small{color:#fff}
+.chead .off{display:block;font-size:11px;color:var(--blue);margin-top:2px}
+.chead .sn{display:block;font-weight:700;padding-top:6px}
+.cbody{display:grid;grid-template-columns:56px repeat(var(--n),minmax(0,1fr));position:relative}
+.tcol{position:relative}
+.tcol b{position:absolute;right:8px;font-size:11px;font-weight:400;color:#6b7280;transform:translateY(-7px)}
+.dcol{position:relative;border-left:1px solid #e6e9ee;cursor:pointer}
+.dcol.today{background:#f1f6fd}
+.dcol.closed{background:repeating-linear-gradient(-45deg,#f7f8fa 0 4px,#eceef1 4px 5px);cursor:default}
+.hl{position:absolute;left:56px;right:0;border-top:1px solid #e3e6eb;pointer-events:none}
+.hl.h{border-top-color:#f0f2f5}
+.past{position:absolute;left:0;right:0;top:0;background:rgba(40,50,70,.05);pointer-events:none}
+.lanes{position:absolute;left:0;right:16px;top:0;bottom:0;pointer-events:none}
+.bk{position:absolute;border:0;border-radius:4px;color:#fff;padding:2px 6px;overflow:hidden;font-size:11px;line-height:14px;text-align:left;pointer-events:auto;z-index:2}
+.bk div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bk.one{white-space:nowrap;text-overflow:ellipsis}
+.bk.cx{right:2px;left:auto;width:12px;padding:0;background:repeating-linear-gradient(-45deg,#e9eaed 0 4px,#c9ccd2 4px 5px);border:1px solid #bfc3ca;z-index:1;pointer-events:auto}
+.now{position:absolute;left:0;right:0;border-top:1px solid #a31515;z-index:3;pointer-events:none}
+.now:before{content:"";position:absolute;left:-4px;top:-4px;width:7px;height:7px;border-radius:50%;background:#e02020}
+.rp{width:236px;border-left:1px solid #e8eaee;padding:14px;display:flex;flex-direction:column;gap:16px;flex:none}
+.mini .mh{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:6px}
+.mini .mh button{border:0;background:none;font-size:18px;width:30px;height:30px;color:#444}
+.mini .g{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;row-gap:1px}
+.mini .g .w{color:#777;height:22px;line-height:22px;font-size:11px}
+.mini .g button{height:28px;border:0;background:none;color:#222;font-size:12px;border-radius:14px;padding:0}
+.mini .g button.o{color:#b7bcc5}
+.mini .g button.t{color:var(--blue);font-weight:700}
+.mini .g button.wk{background:#eaf2fe;border-radius:0}
+.mini .g button.sel{background:var(--blue);color:#fff;border-radius:14px}
+.srch{height:34px;border:1px solid #d9dde3;border-radius:17px;display:flex;align-items:center;gap:6px;padding:0 11px}
+.srch svg{width:14px;height:14px;color:#555;flex:none}
+.srch input{border:0;outline:0;min-height:0;height:30px;padding:0;font-size:12px;background:none;width:100%}
+.srch input:focus{outline:0}
+.rp h4{font-size:12px;font-weight:700;margin:0 0 4px}
+.ck{display:flex;align-items:center;gap:8px;font-size:12px;min-height:26px;border:0;background:none;padding:0;text-align:left;width:100%}
+.ck i{width:14px;height:14px;border-radius:3px;border:1.4px solid #aab0ba;background:#fff;flex:none;position:relative}
+.ck i.on{border-color:transparent}
+.ck i.on:after{content:"";position:absolute;left:4px;top:1px;width:3px;height:7px;border-right:1.6px solid #fff;border-bottom:1.6px solid #fff;transform:rotate(45deg)}
+.ck i.part{background:#1a1a1a;border-color:transparent}
+.ck i.part:after{content:"";position:absolute;left:2px;top:5.5px;width:7px;border-top:1.6px solid #fff}
+.apad{padding:18px 22px 8px;max-width:1240px;width:100%;margin:0 auto}
+.apad h2{font-size:17px;margin:0 0 10px}
+.cards4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 20px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.stat small{display:block;color:var(--muted);font-size:12px}
+.stat b{font-size:26px;color:#111}
+.stat b i{font-size:13px;font-style:normal;margin-left:2px;font-weight:600}
+.sec{margin:0 0 22px}
+.sec h3{margin:0 0 8px;font-size:15px}
+.row{display:grid;grid-template-columns:1.4fr 90px 120px 2fr auto;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;margin:0 0 8px}
+.row.s{grid-template-columns:1fr auto}
+.row label{display:inline-flex;align-items:center;gap:6px;min-height:36px;white-space:nowrap}
+.row input[type=checkbox],.wd input{width:auto;min-height:0}
+.wd{display:flex;flex-wrap:wrap;gap:8px}
+.wd label{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;background:#fff;border:1px solid #cfd4dc;border-radius:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:99px;padding:2px 4px 2px 12px;min-height:36px}
+.login{max-width:380px;margin:48px auto;background:#fff;border:1px solid var(--line);border-radius:14px;padding:28px;box-shadow:0 8px 28px rgba(15,25,45,.08)}
+.login h2{font-size:20px;margin-bottom:12px}
+.login .notice{margin:0 0 16px}
+.loginbg{background:#f4f6f9;min-height:calc(100vh - 32px);padding:0 14px}
+
+@media(max-width:1100px){.seg{position:static;transform:none}}
+@media(max-width:900px){
+ .btn,.pill,.arr,.seg button,.atab,.addbtn,.tools select.sel,.pop button{min-height:44px}
+ .cbtn{width:44px;height:44px}
+ .atab{height:44px}
+ .pill,.addbtn{height:44px}
+ .arr{height:44px;width:36px}
+ .seg button{height:44px}
+ .tools select.sel{height:44px}
+ input[type=text],input[type=tel],input[type=email],input[type=password],input[type=number],input[type=date],select{min-height:44px}
+ .fbtn{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 14px;border:1px solid #cfd4dc;border-radius:8px;background:#fff;font-weight:600;font-size:13px}
+ .amain{flex-direction:column}
+ .rp{display:none;order:-1;width:auto;border-left:0;border-bottom:1px solid #e8eaee}
+ .rp.open{display:flex}
+ .tools input.dsel{min-height:44px;height:44px}
+ .mini .g button{height:44px}
+ .mini .mh button{width:44px;height:44px}
+ .ck{min-height:44px}
+ .srch{height:44px}
+ .chead .dn{min-height:44px}
+ .cards4{grid-template-columns:repeat(2,1fr)}
+ .row{grid-template-columns:1fr 1fr}
+ .row .wide{grid-column:1/-1}
+ .apad{padding:14px 12px 8px}
+ .ttl{font-size:16px}
+ .info .btn{min-height:44px}
+ .wd label,.chip,.row label{min-height:44px}
+}
+@media(max-width:600px){
+ .band .lg{display:none}.band .sh{display:inline}
+ .band{padding:3px 10px}
+ .band p{flex:1 1 100%;font-size:11px}
+ .band nav{width:100%}
+ .band nav a{flex:1;justify-content:center;font-size:12px}
+ .done .cd{font-size:34px}
+ .atabs{padding:0 6px;gap:2px}
+ .atab{padding:0 8px;font-size:12px}
+}
+.btn.dng{background:var(--err);border-color:var(--err);color:#fff}
+.warnbar{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:90;background:#fff4e5;border:1px solid #f0c27b;color:#7a4a00;border-radius:10px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:10px;max-width:92vw;box-shadow:0 6px 20px rgba(15,25,45,.2);font-size:14px}
+.warnbar button{width:44px;height:44px;border:0;background:none;font-size:22px;color:#7a4a00;flex:none}
+.small2{text-align:center;font-size:13px;margin:14px 16px 0}
+.small2 a{color:#4a5a73}
+.slotb{position:absolute;left:0;right:16px;border:0;background:none;padding:0;z-index:0;cursor:pointer}
+.slotb:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;background:rgba(10,104,240,.08);z-index:4}
+.yenw{display:flex;align-items:center;gap:4px}
+.tools input.dsel{width:auto;min-height:34px;height:34px;padding:0 8px}
+.dayb{height:66px}
+</style>
+</head>
+<body data-theme="cust">
+<div class="band" id="band">
+ <p><span class="lg">これはサンプルです。入力した内容はこのブラウザの中だけに保存され、どこにも送られません。実在の名前や電話番号は入れないでください。</span><span class="sh">サンプルです。入力はこのブラウザの中だけに保存されます</span></p>
+ <nav aria-label="画面の切り替え"><a href="#/" data-r="cust">お客様の画面</a><a href="#/admin" data-r="admin">お店の管理画面</a></nav>
+</div>
+<main id="main"></main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+(function(){
+'use strict';
+
+/* ================= 基本の道具 ================= */
+const VERSION=2, KEY='hidamari-sample-data', AUTH_KEY='hidamari-sample-auth';
+const WD=['日','月','火','水','木','金','土'];
+const STATUS={reserved:'予約済み',visited:'来店済み',cancelled:'キャンセル',noshow:'無断キャンセル'};
+const STATUS_KEYS=['reserved','visited','cancelled','noshow'];
+const SHOP_TEL='03-0000-0000';
+const CODE_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // O・I・0・1 を除く
+const pad=n=>String(n).padStart(2,'0');
+const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pdate=k=>{const a=k.split('-').map(Number);return new Date(a[0],a[1]-1,a[2]);};
+const addDays=(k,n)=>{const d=pdate(k);d.setDate(d.getDate()+n);return dkey(d);};
+const tmin=s=>{const a=s.split(':').map(Number);return a[0]*60+a[1];};
+const ttxt=m=>pad(Math.floor(m/60))+':'+pad(m%60);
+const startDate=(k,min)=>{const d=pdate(k);d.setMinutes(min);return d;};
+const yen=n=>Number(n).toLocaleString('ja-JP')+'円';
+const dlabel=k=>{const d=pdate(k);return (d.getMonth()+1)+'月'+d.getDate()+'日（'+WD[d.getDay()]+'）';};
+const dshort=k=>{const d=pdate(k);return (d.getMonth()+1)+'/'+d.getDate()+'（'+WD[d.getDay()]+'）';};
+const dtxt=iso=>{const d=new Date(iso);return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 '+pad(d.getHours())+':'+pad(d.getMinutes());};
+const todayKey=()=>dkey(new Date());
+const digits=s=>String(s).normalize('NFKC').replace(/[^0-9]/g,'');
+const uid=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function fmtPhone(s){const g=digits(s);return g.length===11?g.slice(0,3)+'-'+g.slice(3,7)+'-'+g.slice(7):g.length===10?g.slice(0,2)+'-'+g.slice(2,6)+'-'+g.slice(6):s;}
+
+// 画面の部品を作る。文字は必ず文字として入れる（HTMLとして解釈しない）
+function h(tag,props){
+  const e=document.createElement(tag);
+  const after={};
+  if(props)for(const k in props){
+    const v=props[k];
+    if(v==null||v===false)continue;
+    if(k==='class')e.className=v;
+    else if(k.slice(0,2)==='on')e.addEventListener(k.slice(2),v);
+    else if(k==='value'||k==='checked'||k==='selected')after[k]=v;
+    else if(k==='disabled')e.disabled=true;
+    else e.setAttribute(k,v===true?'':v);
+  }
+  const add=kids=>{for(const c of kids){
+    if(c==null||c===false)continue;
+    if(Array.isArray(c))add(c);
+    else e.append(c instanceof Node?c:document.createTextNode(String(c)));
+  }};
+  add(Array.prototype.slice.call(arguments,2));
+  for(const k in after)e[k]=after[k];
+  return e;
+}
+
+/* ================= 予約の決まり（空き・重なり） ================= */
+const isActive=b=>b.status==='reserved'||b.status==='visited';
+function dayClosed(s,date){return s.closedWeekdays.indexOf(pdate(date).getDay())>=0||s.holidays.indexOf(date)>=0;}
+function staffFree(d,date,start,minutes,staffId){
+  const end=start+minutes;
+  return !d.bookings.some(b=>isActive(b)&&b.staffId===staffId&&b.date===date&&b.start<end&&start<b.end);
+}
+function pickStaff(d,date,free){
+  let best=null,bn=1e9;
+  free.forEach(s=>{const n=d.bookings.filter(b=>isActive(b)&&b.staffId===s.id&&b.date===date).length;if(n<bn){bn=n;best=s;}});
+  return best.id;
+}
+// 1つの開始時刻が選べるかを調べる（お客様の画面・電話予約・予約する直前の確認で同じ決まりを使う）
+function slotCheck(d,date,start,minutes,staff,pool,lead){
+  const s=d.settings,o=tmin(s.open),c=tmin(s.close);
+  if(dayClosed(s,date))return {ok:false,msg:'この日はお休みです'};
+  if(start<o||start+minutes>c)return {ok:false,msg:'営業時間をこえてしまいます'};
+  if(startDate(date,start).getTime()<Date.now()+lead*60000)return {ok:false,msg:lead?'この時刻はお選びいただけません':'過ぎた時刻は入れられません'};
+  const cands=staff==='any'?pool:pool.filter(x=>x.id===staff);
+  const free=cands.filter(x=>staffFree(d,date,start,minutes,x.id));
+  if(!free.length)return {ok:false,msg:'その時間はすでに埋まっています'};
+  return {ok:true,staffId:pickStaff(d,date,free)};
+}
+function slots(d,date,minutes,staff,pool,lead){
+  const s=d.settings,o=tmin(s.open),c=tmin(s.close),res=[];
+  if(dayClosed(s,date))return res;
+  for(let t=o;t+30<=c;t+=30){const r=slotCheck(d,date,t,minutes,staff,pool,lead);res.push({start:t,ok:r.ok});}
+  return res;
+}
+function newCode(list){
+  let c;
+  do{c='HD-';for(let i=0;i<4;i++)c+=CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)];}
+  while(list.some(b=>b.code===c));
+  return c;
+}
+// 予約を1件足す（dの中で呼ぶ）。足せない時は理由を返す
+function tryAdd(d,p){
+  const r=slotCheck(d,p.date,p.start,p.menu.minutes,p.staff,p.pool,p.lead);
+  if(!r.ok)return r;
+  const b={id:uid(),code:newCode(d.bookings),date:p.date,start:p.start,end:p.start+p.menu.minutes,
+    menuId:p.menu.id,menuName:p.menu.name,price:p.menu.price,minutes:p.menu.minutes,staffId:r.staffId,
+    name:p.info.name.trim(),kana:p.info.kana.trim(),phone:fmtPhone(p.info.phone.normalize('NFKC').trim()),email:p.info.email.trim(),
+    visit:p.info.visit,note:p.info.note,shopMemo:'',status:'reserved',source:p.source,createdAt:new Date().toISOString()};
+  d.bookings.push(b);
+  return {ok:true,booking:b};
+}
+function validateInfo(f){
+  const e={};
+  if(!f.name.trim())e.name='お名前を入力してください';
+  else if(f.name.trim().length>41)e.name='お名前が長すぎます（姓・名はそれぞれ20字までです）';
+  if(!f.kana.trim())e.kana='フリガナを入力してください';
+  else if(!/^[ァ-ヶー・\s　]+$/.test(f.kana.trim())||!/[ァ-ヶ]/.test(f.kana))e.kana='フリガナは全角のカタカナで入力してください';
+  const ph=f.phone.normalize('NFKC').trim();
+  if(!ph)e.phone='電話番号を入力してください';
+  else if(/[^0-9\-\s]/.test(ph))e.phone='電話番号は数字とハイフンで入力してください';
+  else{const n=digits(ph).length;if(n<10||n>11)e.phone='電話番号は数字10桁か11桁で入力してください';}
+  const em=f.email.trim();
+  if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))e.email='メールアドレスの形を確かめてください';
+  if(f.note.length>200)e.note='ご要望は200字までで入力してください';
+  return e;
+}
+
+/* ================= store：データの出し入れはここだけ ================= */
+const store=(function(){
+  let recovered=false;
+  const rd=()=>{try{return localStorage.getItem(KEY);}catch(e){return null;}};
+  const wr=s=>{try{localStorage.setItem(KEY,s);return true;}catch(e){return false;}};
+  const isStr=v=>typeof v==='string',isNum=v=>typeof v==='number'&&isFinite(v);
+  const isDate=v=>isStr(v)&&/^\d{4}-\d{2}-\d{2}$/.test(v);
+  const hasOwn=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+  // 読み込んだデータの中身を確かめる
+  function valid(d){
+    try{
+      const s=d.settings;
+      if(!s||!isStr(s.open)||!isStr(s.close)||!/^\d{2}:\d{2}$/.test(s.open)||!/^\d{2}:\d{2}$/.test(s.close)||tmin(s.open)>=tmin(s.close))return false;
+      if(!Array.isArray(s.closedWeekdays)||!s.closedWeekdays.every(n=>Number.isInteger(n)&&n>=0&&n<=6))return false;
+      if(!Array.isArray(s.holidays)||!s.holidays.every(isDate))return false;
+      if(!Array.isArray(s.menus)||!s.menus.every(m=>m&&isStr(m.id)&&isStr(m.name)&&isNum(m.minutes)&&m.minutes>0&&isNum(m.price)&&isStr(m.desc)&&typeof m.visible==='boolean'))return false;
+      if(!Array.isArray(s.staff)||!s.staff.every(x=>x&&isStr(x.id)&&isStr(x.name)&&typeof x.visible==='boolean'))return false;
+      if(!Array.isArray(d.bookings))return false;
+      return d.bookings.every(b=>b&&isStr(b.id)&&isStr(b.code)&&isDate(b.date)&&isNum(b.start)&&isNum(b.end)&&b.end>b.start&&isStr(b.menuId)&&isStr(b.menuName)&&isNum(b.price)&&isNum(b.minutes)&&isStr(b.staffId)&&isStr(b.name)&&isStr(b.kana)&&isStr(b.phone)&&isStr(b.email)&&isStr(b.visit)&&isStr(b.note)&&isStr(b.shopMemo)&&hasOwn(STATUS,b.status)&&(b.source==='web'||b.source==='phone')&&isStr(b.createdAt)&&!isNaN(new Date(b.createdAt).getTime()));
+    }catch(e){return false;}
+  }
+  function defaultSettings(){
+    return {open:'10:00',close:'19:00',closedWeekdays:[2],holidays:[],
+      menus:[
+        {id:'m1',name:'カット',minutes:60,price:4400,desc:'シャンプーと仕上げのブロー込みです',visible:true},
+        {id:'m2',name:'カラー',minutes:90,price:6600,desc:'根元から毛先まで、お好みの色に染めます',visible:true},
+        {id:'m3',name:'カット＋カラー',minutes:120,price:9900,desc:'人気の組み合わせ。別々に頼むよりお得です',visible:true},
+        {id:'m4',name:'パーマ',minutes:120,price:8800,desc:'ふんわり動きのあるスタイルに',visible:true},
+        {id:'m5',name:'ヘッドスパ',minutes:30,price:3300,desc:'頭皮をほぐして、すっきりリフレッシュ',visible:true}],
+      staff:[{id:'s1',name:'山田（店長）',visible:true},{id:'s2',name:'佐藤',visible:true}]};
+  }
+  function seed(){
+    const settings=defaultSettings(),bookings=[],d0={settings:settings,bookings:bookings};
+    let x=20261214;
+    const rnd=()=>{x=(x*1664525+1013904223)%4294967296;return x/4294967296;};
+    const people=[['青木 美咲','アオキ ミサキ'],['石田 健太','イシダ ケンタ'],['上野 彩香','ウエノ アヤカ'],['江口 大輔','エグチ ダイスケ'],
+      ['小野 結衣','オノ ユイ'],['加藤 翔','カトウ ショウ'],['木村 真由','キムラ マユ'],['工藤 拓也','クドウ タクヤ'],
+      ['小林 咲良','コバヤシ サクラ'],['斎藤 亮','サイトウ リョウ'],['島田 優子','シマダ ユウコ'],['鈴木 陽介','スズキ ヨウスケ']];
+    const notes=['','','','前髪は短めにしたいです','','根元の白髪が気になります','','少し明るめの色が希望です'];
+    const memos=['','','','前回より1トーン明るく','','アレルギーなし確認済み','',''];
+    const now=Date.now(),today=todayKey();
+    for(let off=-14;off<=14;off++){
+      const date=addDays(today,off);
+      if(dayClosed(settings,date))continue;
+      const n=off===0?3:[0,2,2,3,3,3,4,4,3][Math.floor(rnd()*9)];
+      for(let i=0;i<n;i++){
+        for(let tr=0;tr<40;tr++){
+          const m=settings.menus[Math.floor(rnd()*5)],st=settings.staff[Math.floor(rnd()*2)];
+          const cnt=(1140-600-m.minutes)/30+1,start=600+30*Math.floor(rnd()*cnt);
+          if(!staffFree(d0,date,start,m.minutes,st.id))continue;
+          const pi=Math.floor(rnd()*people.length),p=people[pi];
+          const past=startDate(date,start).getTime()<now;
+          let status='reserved';
+          if(past){const r=rnd();status=r<0.72?'visited':r<0.86?'cancelled':'noshow';}
+          else if(rnd()<0.06)status='cancelled';
+          const created=Math.min(now,startDate(date,start).getTime()-(1+Math.floor(rnd()*5))*86400000);
+          const ni=Math.floor(rnd()*notes.length);
+          bookings.push({id:uid()+bookings.length,code:newCode(bookings),date:date,start:start,end:start+m.minutes,
+            menuId:m.id,menuName:m.name,price:m.price,minutes:m.minutes,staffId:st.id,
+            name:p[0],kana:p[1],phone:'090-0000-'+String(pi+1).padStart(4,'0'),
+            email:pi%3===0?'':'user'+(pi+1)+'@example.com',visit:rnd()<0.3?'初めて':'2回目以降',
+            note:notes[ni],shopMemo:status==='visited'?memos[ni]:'',status:status,source:rnd()<0.3?'phone':'web',
+            createdAt:new Date(created).toISOString()});
+          break;
+        }
+      }
+    }
+    // 無断キャンセルが1件も出なかった時のために、過去の来店済みから2件を無断キャンセルにする
+    if(!bookings.some(b=>b.status==='noshow')){
+      bookings.filter(b=>b.status==='visited').slice(2,4).forEach(b=>{b.status='noshow';b.shopMemo='';});
+    }
+    return {version:VERSION,settings:settings,bookings:bookings};
+  }
+  function get(){
+    const raw=rd();
+    let d=null,bad=false;
+    if(raw!=null){
+      try{d=JSON.parse(raw);}catch(e){bad=true;}
+      if(!bad){
+        if(d&&typeof d==='object'&&d.version!==undefined&&d.version!==VERSION)d=null; // 形が変わった：静かに作り直す
+        else if(!(d&&d.version===VERSION&&valid(d)))bad=true;
+      }
+    }
+    if(bad){recovered=true;d=null;}
+    if(!d){d=seed();wr(JSON.stringify(d));}
+    return d;
+  }
+  return {
+    get:get,
+    // 最新を読む→確かめる→保存する、を1つの流れで行う。失敗は結果で返す
+    update:fn=>{
+      const d=get();const r=fn(d);
+      if(r&&r.ok===false)return r;
+      if(!wr(JSON.stringify(d)))return {ok:false,saveFailed:true,msg:'保存できませんでした'};
+      return r===undefined?{ok:true}:r;
+    },
+    reset:()=>wr(JSON.stringify(seed())),
+    takeRecovered:()=>{const r=recovered;recovered=false;return r;},
+    findBooking:(code,phone)=>{
+      const c=code.normalize('NFKC').toUpperCase().replace(/\s/g,'');
+      const full=c.indexOf('HD-')===0?c:'HD-'+c.replace(/^HD/,'').replace(/^-/,'');
+      const pd=digits(phone);
+      return get().bookings.find(b=>b.code===full&&digits(b.phone)===pd)||null;
+    },
+    login:(id,pw)=>{if(id==='demo'&&pw==='demo'){try{sessionStorage.setItem(AUTH_KEY,'1');}catch(e){window.__auth=true;}return true;}return false;},
+    isLoggedIn:()=>{try{return sessionStorage.getItem(AUTH_KEY)==='1';}catch(e){return !!window.__auth;}},
+    logout:()=>{try{sessionStorage.removeItem(AUTH_KEY);}catch(e){window.__auth=false;}}
+  };
+})();
+
+/* ================= 共通の画面部品 ================= */
+const main=document.getElementById('main');
+let modal=null,toastTimer=null;
+function toast(msg,bad,ms){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.className='toast show'+(bad?' bad':'');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.className='toast';},ms||2200);
+}
+function validDate(k){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(k||''))return false;
+  const y=Number(k.slice(0,4));
+  return y>=2000&&y<=2100&&dkey(pdate(k))===k;
+}
+function openModal(content,label){
+  const prev=document.activeElement;
+  closeModal();
+  const dlg=h('div',{class:'dlg',role:'dialog','aria-modal':'true','aria-label':label,tabindex:'-1'},content);
+  const ov=h('div',{class:'ov',onclick:e=>{if(e.target===ov)closeModal();}},dlg);
+  document.body.append(ov);document.body.classList.add('noscroll');
+  modal={ov:ov,prev:prev};dlg.focus();
+  return dlg;
+}
+function closeModal(){
+  if(!modal)return;
+  modal.ov.remove();document.body.classList.remove('noscroll');
+  const p=modal.prev;modal=null;
+  if(p&&p.isConnected&&p.focus)p.focus();
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+function confirmDialog(msg,okLabel,onOk){
+  openModal([h('h2',null,'確認'),h('p',null,msg),
+    h('div',{class:'nav'},
+      h('button',{class:'btn',type:'button',onclick:closeModal},'戻る'),
+      h('button',{class:'btn dng',type:'button',onclick:()=>{closeModal();onOk();}},okLabel))],'確認');
+}
+// 休みや営業時間外になる予約の警告：×で閉じるまで出す
+let warnEl=null;
+function warn(msg){
+  if(warnEl)warnEl.remove();
+  warnEl=h('div',{class:'warnbar',role:'alert'},h('span',null,msg),h('button',{type:'button','aria-label':'閉じる',onclick:()=>{warnEl.remove();warnEl=null;}},'×'));
+  document.body.append(warnEl);
+}
+const badge=s=>h('span',{class:'st '+s},STATUS[s]);
+const staffName=(d,id)=>{const s=d.settings.staff.find(x=>x.id===id);return s?s.name:'（削除済み）';};
+
+
+/* ================= 絵（アイコン）と小さな窓 ================= */
+const IC={
+ arrL:[['path',{d:'M19 12H5M11 6l-6 6 6 6'}]],
+ arrR:[['path',{d:'M5 12h14M13 6l6 6-6 6'}]],
+ cal:[['rect',{x:3.5,y:5,width:17,height:15.5,rx:2.5}],['path',{d:'M8 3v4M16 3v4M3.5 10h17'}]],
+ chev:[['path',{d:'M6 9l6 6 6-6'}]],
+ pen:[['path',{d:'M4 20l1-4L16.5 4.5a2 2 0 013 3L8 19l-4 1zM3 21h18'}]],
+ chk:[['path',{d:'M5 12.5l4.5 4.5L19 7.5'}]],
+ person:[['circle',{cx:12,cy:8,r:3.6}],['path',{d:'M4.5 20c.8-4 3.7-6 7.5-6s6.7 2 7.5 6'}]],
+ srch:[['circle',{cx:11,cy:11,r:6.5}],['path',{d:'M16 16l4.5 4.5'}]],
+ bell:[['path',{d:'M6 17V11a6 6 0 0112 0v6l1.5 2h-15L6 17zM10 21h4'}]],
+ gear:[['circle',{cx:12,cy:12,r:3}],['path',{d:'M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8'}]]
+};
+function ico(n){
+  const NS='http://www.w3.org/2000/svg',s=document.createElementNS(NS,'svg');
+  s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','ic');s.setAttribute('aria-hidden','true');
+  IC[n].forEach(a=>{const e=document.createElementNS(NS,a[0]);for(const k in a[1])e.setAttribute(k,a[1][k]);s.append(e);});
+  return s;
+}
+let pop=null;
+function closePop(){if(pop){pop.remove();pop=null;}}
+function popMenu(anchor,items){
+  closePop();
+  const r=anchor.getBoundingClientRect();
+  pop=h('div',{class:'pop',role:'menu',style:'top:'+(r.bottom+6)+'px;right:'+Math.max(8,innerWidth-r.right)+'px'},
+    items.map(it=>h('button',{type:'button',role:'menuitem',onclick:()=>{closePop();it[1]();}},it[0])));
+  document.body.append(pop);
+}
+document.addEventListener('click',e=>{if(pop&&!pop.contains(e.target))closePop();});
+const foot=()=>h('footer',{class:'foot'},'このサンプルに足せる物の例：予約時・前日のメール／LINEのお知らせ、予約の変更、事前のお支払い、Googleカレンダーとの連携');
+
+// 入力欄と、そのすぐ下の赤い文字
+function formKit(opts){
+  const sr=opts&&opts.sr;
+  const refs={},order=[];let live=null,shown=false;
+  const LIVE=['name','kana','phone','email','note'];
+  function clear(k){const r=refs[k];if(!r)return;r.err.textContent='';r.input.removeAttribute('aria-invalid');}
+  // 直して正しくなった欄の赤い文字を、入力のたびに消す
+  function refresh(){
+    if(!shown||!live)return;
+    const e=live();
+    LIVE.forEach(k=>{if(!refs[k]||!refs[k].err.textContent)return;if(e[k])refs[k].err.textContent=e[k];else clear(k);});
+  }
+  function reg(key,input){
+    const err=h('p',{class:'err',id:'e-'+key,role:'alert'});
+    refs[key]={input:input,err:err};order.push(key);
+    return err;
+  }
+  function field(key,label,req,input,extra){
+    const err=reg(key,input);
+    input.setAttribute('aria-describedby','e-'+key);
+    return h('div',{class:sr?'f1':'fld'},h('label',{for:input.id,class:sr?'sr':null},label,(!sr&&req!=null)?h('span',{class:req?'req':'opt'},req?'必須':'任意'):null),input,extra,err);
+  }
+  function show(errs){
+    shown=true;
+    let first=null;
+    order.forEach(k=>{
+      const r=refs[k],m=errs[k]||'';
+      r.err.textContent=m;
+      if(m){r.input.setAttribute('aria-invalid','true');if(!first)first=r.input;}else r.input.removeAttribute('aria-invalid');
+    });
+    if(first){first.focus();first.scrollIntoView({block:'center'});}
+  }
+  return {field:field,reg:reg,show:show,refresh:refresh,clear:clear,setLive:fn=>{live=fn;}};
+}
+// 管理画面の電話予約の窓で使う入力欄
+function infoFields(kit,f){
+  const note=h('textarea',{id:'f-note',maxlength:'200',oninput:e=>{f.note=e.target.value;kit.refresh();cnt.textContent='残り '+(200-f.note.length)+'字';},value:f.note});
+  const cnt=h('p',{class:'hint'},'残り '+(200-f.note.length)+'字');
+  return [
+    kit.field('name','お名前',true,h('input',{type:'text',id:'f-name',autocomplete:'name',maxlength:'40',value:f.name,oninput:e=>{f.name=e.target.value;kit.refresh();}})),
+    kit.field('kana','フリガナ（カタカナ）',true,h('input',{type:'text',id:'f-kana',autocomplete:'off',maxlength:'40',value:f.kana,oninput:e=>{f.kana=e.target.value;kit.refresh();}})),
+    kit.field('phone','電話番号',true,h('input',{type:'tel',id:'f-phone',inputmode:'tel',autocomplete:'tel',maxlength:'20',value:f.phone,oninput:e=>{f.phone=e.target.value;kit.refresh();}}),h('p',{class:'hint'},'数字10〜11桁（ハイフンはあってもなくても大丈夫です）')),
+    kit.field('email','メールアドレス',false,h('input',{type:'text',id:'f-email',inputmode:'email',autocomplete:'email',maxlength:'100',value:f.email,oninput:e=>{f.email=e.target.value;kit.refresh();}})),
+    h('div',{class:'fld'},h('span',{class:'lb'},'ご来店'),h('div',{class:'radios'},
+      ['初めて','2回目以降'].map(v=>h('label',null,h('input',{type:'radio',name:'visit',value:v,checked:f.visit===v,onchange:()=>{f.visit=v;}}),v)))),
+    kit.field('note','ご要望',false,note,cnt)
+  ];
+}
+
+/* ================= お客様の予約 ================= */
+function newCust(){return {step:1,menuId:null,staff:null,date:null,start:null,wk:0,noteOpen:false,form:{sei:'',mei:'',name:'',kana:'',phone:'',email:'',visit:'初めて',note:''},notice:'',done:null};}
+let cs=newCust();
+const goStep=n=>{cs.step=n;cs.notice='';render();window.scrollTo(0,0);};
+function menuOf(d,id){return d.settings.menus.find(m=>m.id===id);}
+function staffLabel(d,ch){return ch==='any'?'指名なし（空いている人）':staffName(d,ch);}
+function rcard(rows){return h('div',{class:'rcard'},rows.map(r=>h('div',null,h('span',null,r[0]),h('b',null,r[1]))));}
+function bookingRows(d,b,anyNote){
+  return [['予約番号',b.code],['お名前',b.name+' 様'],['フリガナ',b.kana],['電話番号',b.phone],
+    ['日時',dlabel(b.date)+' '+ttxt(b.start)+'〜'+ttxt(b.end)],['メニュー',b.menuName+'（'+b.minutes+'分）'],
+    ['担当',anyNote?staffName(d,b.staffId)+'（指名なし）':staffName(d,b.staffId)],['料金（税込）',yen(b.price)],
+    ['メール',b.email||'—'],['ご来店',b.visit],['ご要望',b.note||'—']];
+}
+function custHead(back){
+  const mk=h('div',{class:'mark'},'ひ');
+  return h('div',{class:'hd'},
+    back?h('button',{class:'backb',type:'button','aria-label':'戻る',onclick:back},ico('arrL')):null,
+    mk,h('span',{class:'shopn'},'美容室ひだまり'),h('span',{class:'sp'}),
+    h('button',{class:'hb',type:'button','aria-label':'メニューを開く',onclick:e=>{e.stopPropagation();popMenu(e.currentTarget,[
+      ['予約する（最初から）',()=>{cs=newCust();if(location.hash==='#/'||location.hash==='')render();else location.hash='#/';window.scrollTo(0,0);}],
+      ['予約の確認・キャンセル',()=>{location.hash='#/check';}]]);}},h('i'),h('i'),h('i')));
+}
+function barEl(d,withStaff){
+  const m=menuOf(d,cs.menuId);
+  return h('div',{class:'cbar'},
+    h('div',{class:'bl'},h('span',{class:'bn'},m.name)),
+    h('span',{class:'bp'},yen(m.price)),
+    h('button',{class:'pen',type:'button','aria-label':'メニューを変える',onclick:()=>goStep(1)},ico('pen')));
+}
+const longDay=k=>{const d=pdate(k);return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日'+WD[d.getDay()]+'曜日';};
+
+function viewCustomer(root){
+  const d=store.get(),s=d.settings;
+  if(!cs.done){
+    if(cs.step>=2){const m0=menuOf(d,cs.menuId);if(!m0||!m0.visible){cs.menuId=null;cs.date=null;cs.start=null;cs.step=1;cs.notice='選んだメニューが変更されたため、もう一度お選びください。';}}
+    if(cs.step>=3&&cs.staff!=='any'){const st0=s.staff.find(x=>x.id===cs.staff);if(!st0||!st0.visible){cs.staff=null;cs.start=null;cs.step=2;cs.notice='選んだ担当が変更されたため、もう一度お選びください。';}}
+  }
+  const col=h('div',{class:'cust'}),body=h('div',{class:'pbody'});
+  if(cs.done){
+    const b=cs.done;
+    col.append(custHead(null));
+    body.append(h('div',{class:'done'},h('div',{class:'ck2'},ico('chk')),h('h3',null,'ご予約が確定しました'),
+      h('div',{class:'lb'},'予約番号'),h('div',{class:'cd'},b.code),
+      h('div',{class:'ex'},'この番号と電話番号で、予約の確認・キャンセルができます')),
+      rcard([['お名前',b.name+' 様'],['日時',dlabel(b.date)+' '+ttxt(b.start)+'〜'+ttxt(b.end)],['メニュー',b.menuName+'（'+b.minutes+'分）'],
+        ['担当',cs.doneAny?staffName(d,b.staffId)+'（指名なし）':staffName(d,b.staffId)],['当日のお支払い',yen(b.price)]]),
+      h('button',{class:'gbtn',type:'button',onclick:()=>{cs=newCust();render();window.scrollTo(0,0);}},'最初に戻る'),
+      h('p',{class:'small2'},h('a',{href:'#/check'},'予約の確認・キャンセルはこちら')),
+      foot());
+    col.append(body);root.append(col);return;
+  }
+  col.append(custHead(cs.step>1?()=>goStep(cs.step-1):null));
+  if(cs.notice)body.append(h('p',{class:'notice',role:'alert'},cs.notice));
+  let bar=null;
+  if(cs.step===1){
+    const ms=s.menus.filter(m=>m.visible);
+    if(!ms.length)body.append(h('p',{class:'notice'},'現在、ご案内できるメニューがありません。'));
+    body.append(h('div',{class:'list',style:'padding-top:20px'},ms.map(m=>h('button',{class:'item',type:'button','aria-label':m.name+' '+yen(m.price)+' '+m.minutes+'分',onclick:()=>{if(cs.menuId!==m.id){cs.date=null;cs.start=null;}cs.menuId=m.id;goStep(2);}},
+      h('div',null,h('div',{class:'nm'},m.name),h('div',{class:'sub'},yen(m.price)+' ・ '+m.minutes+'分'))))),
+      h('p',{class:'tz'},'料金は税込です。'));
+  }else if(cs.step===2){
+    body.append(h('h2',{class:'h2'},'担当を選ぶ'),h('p',{class:'hint'},'ご希望の担当者をお選びください'));
+    const opt=(id,nm,sub,av)=>h('button',{class:'item',type:'button',onclick:()=>{if(cs.staff!==id){cs.start=null;}cs.staff=id;goStep(3);}},
+      h('span',{class:'av'},av),h('div',null,h('div',{class:'nm'},nm),sub?h('div',{class:'sub'},sub):null));
+    body.append(h('div',{class:'list',style:'padding-top:12px'},opt('any','指名なし','空いている担当がつきます',ico('person')),
+      s.staff.filter(x=>x.visible).map(x=>opt(x.id,x.name,null,x.name.charAt(0)))));
+    bar=barEl(d,false);
+  }else if(cs.step===3){
+    const m=menuOf(d,cs.menuId),pool=s.staff.filter(x=>x.visible),t0=todayKey(),last=addDays(t0,14);
+    const ws0=weekStart(t0),kmax=Math.floor((pdate(last)-pdate(ws0))/86400000/7);
+    const info={};
+    for(let i=0;i<(kmax+1)*7;i++){
+      const date=addDays(ws0,i);let ok=false;
+      if(date>=t0&&date<=last&&!dayClosed(s,date))ok=slots(d,date,m.minutes,cs.staff,pool,60).some(x=>x.ok);
+      info[date]={ok:ok};
+    }
+    if(cs.wk>kmax)cs.wk=kmax;
+    const strip=i=>addDays(ws0,cs.wk*7+i);
+    const inStrip=k=>{for(let i=0;i<7;i++)if(strip(i)===k)return true;return false;};
+    if(cs.date&&!(info[cs.date]&&info[cs.date].ok&&inStrip(cs.date)))cs.date=null;
+    if(!cs.date){for(let i=0;i<7;i++){if(info[strip(i)]&&info[strip(i)].ok){cs.date=strip(i);break;}}}
+    const a=pdate(strip(0)),z=pdate(strip(6));
+    const mt=a.getFullYear()+'年'+(a.getMonth()+1)+'月'+(z.getMonth()!==a.getMonth()?'・'+(z.getMonth()+1)+'月':'');
+    const mv=v=>{cs.wk+=v;cs.start=null;cs.date=null;render();};
+    body.append(h('div',{class:'mrow'},h('h2',{class:'h2'},mt),h('div',{class:'bs'},
+      h('button',{class:'sqb',type:'button','aria-label':'前の週',disabled:cs.wk<=0,onclick:()=>mv(-1)},ico('arrL')),
+      h('button',{class:'sqb',type:'button','aria-label':'次の週',disabled:cs.wk>=kmax,onclick:()=>mv(1)},ico('arrR')))));
+    const wkEl=h('div',{class:'week',role:'group','aria-label':'日付'});
+    for(let i=0;i<7;i++){
+      const k=strip(i),dd=pdate(k),f=info[k]||{ok:false};
+      const cls=['dayb'];if(k===t0)cls.push('today');if(k===cs.date)cls.push('sel');
+      wkEl.append(h('button',{type:'button',class:cls.join(' '),disabled:!f.ok,
+        'aria-label':(dd.getMonth()+1)+'月'+dd.getDate()+'日 '+WD[dd.getDay()]+'曜日'+(f.ok?'':'（予約できません）'),
+        onclick:()=>{cs.date=k;cs.start=null;render();const th=document.getElementById('times-h');
+          if(th&&th.getBoundingClientRect().top>window.innerHeight-200)th.scrollIntoView({block:'start'});}},
+        h('small',null,WD[dd.getDay()]),h('b',null,dd.getDate())));
+    }
+    body.append(wkEl);
+    if(cs.date){
+      body.append(h('div',{class:'dayh',id:'times-h'},longDay(cs.date)));
+      const sl=slots(d,cs.date,m.minutes,cs.staff,pool,60);
+      [['午前',0,720],['午後',720,1020],['夜間',1020,1440]].forEach(z2=>{
+        const zs=sl.filter(x=>x.start>=z2[1]&&x.start<z2[2]);
+        const zone=h('div',{class:'zone'},h('div',{class:'zl'},z2[0]));
+        if(!zs.some(x=>x.ok))zone.append(h('div',{class:'none'},'予約可能な時間がありません'));
+        else zone.append(h('div',{class:'times',role:'group','aria-label':z2[0]+'の開始時刻'},zs.filter(x=>x.ok).map(x=>h('button',{type:'button',class:'tm'+(cs.start===x.start?' sel':''),disabled:!x.ok,
+          onclick:()=>{cs.start=x.start;goStep(4);}},ttxt(x.start)))));
+        body.append(zone);
+      });
+    }else body.append(h('p',{class:'notice'},'この週に予約できる日はありません。→ で次の週をご覧ください。'));
+    bar=barEl(d,true);
+  }else{
+    const m=menuOf(d,cs.menuId),f=cs.form;
+    cs.snap={price:m.price,minutes:m.minutes};
+    body.append(h('div',{class:'ctitle'},h('b',null,'お客様情報'),h('span',null,'ご連絡先を入力してください')));
+    body.append(h('button',{class:'card',type:'button',onclick:()=>goStep(3),'aria-label':'日時を変更する'},
+      h('span',{class:'ci'},ico('cal')),
+      h('span',{class:'tx'},h('div',{class:'t1'},longDay(cs.date).replace(/^\d+年/,'')),
+        h('div',{class:'t2'},ttxt(cs.start)+' – '+ttxt(cs.start+m.minutes)),
+        h('div',{class:'t3'},m.name+' ・ '+(cs.staff==='any'?'指名なし（空いている担当がつきます）':staffName(d,cs.staff))),
+        h('div',{class:'t3'},'当日のお支払い：'+yen(m.price)+'（税込）')),
+      h('span',{class:'chev'},ico('chev'))));
+    body.append(h('div',{class:'hr'}));
+    const kit=formKit({sr:true});kit.setLive(()=>validateInfo(cs.form));
+    const sync=()=>{f.name=(f.sei+' '+f.mei).trim();kit.refresh();};
+    const sei=h('input',{class:'in',type:'text',id:'f-sei',placeholder:'姓','aria-label':'姓',autocomplete:'family-name',maxlength:'20',value:f.sei,oninput:e=>{f.sei=e.target.value;sync();}});
+    const mei=h('input',{class:'in',type:'text',id:'f-mei',placeholder:'名','aria-label':'名',autocomplete:'given-name',maxlength:'20',value:f.mei,oninput:e=>{f.mei=e.target.value;sync();}});
+    const nameErr=kit.reg('name',sei);
+    body.append(h('div',{class:'f2'},sei,mei),h('div',{class:'f1',style:'padding-top:0'},nameErr));
+    body.append(
+      kit.field('kana','フリガナ',true,h('input',{class:'in',type:'text',id:'f-kana',placeholder:'フリガナ（カタカナ）',autocomplete:'off',maxlength:'40',value:f.kana,oninput:e=>{f.kana=e.target.value;kit.refresh();}})),
+      kit.field('phone','電話番号',true,h('input',{class:'in',type:'tel',id:'f-phone',placeholder:'電話番号',inputmode:'tel',autocomplete:'tel',maxlength:'20',value:f.phone,oninput:e=>{f.phone=e.target.value;kit.refresh();}})),
+      kit.field('email','メール',false,h('input',{class:'in',type:'text',id:'f-email',placeholder:'メール（任意）',inputmode:'email',autocomplete:'email',maxlength:'100',value:f.email,oninput:e=>{f.email=e.target.value;kit.refresh();}})));
+    const pills=['初めて','2回目以降'].map(v=>h('button',{type:'button','aria-pressed':f.visit===v?'true':'false',onclick:()=>{f.visit=v;pills.forEach((p,i)=>p.setAttribute('aria-pressed',['初めて','2回目以降'][i]===v?'true':'false'));}},v));
+    body.append(h('div',{class:'f1'},h('div',{class:'lb2'},'ご来店'),h('div',{class:'pills'},pills)));
+    body.append(h('div',{class:'hr',style:'margin-top:26px'}));
+    const open=cs.noteOpen||f.note!=='';
+    body.append(h('div',{class:'sech'},h('b',null,'ご要望'),open?null:h('button',{class:'lnk',type:'button',onclick:()=>{cs.noteOpen=true;render();const t=document.getElementById('f-note');if(t)t.focus();}},'＋ ご要望を書く')));
+    if(open){
+      const cnt=h('div',{class:'cnt'},'残り '+(200-f.note.length)+'字');
+      body.append(kit.field('note','ご要望',false,h('textarea',{class:'in',id:'f-note',placeholder:'ご要望をご記入ください',maxlength:'200',value:f.note,oninput:e=>{f.note=e.target.value;cnt.textContent='残り '+(200-f.note.length)+'字';kit.refresh();}}),cnt));
+    }
+    body.append(foot());
+    bar=h('div',{class:'sbtn'},h('button',{type:'button',onclick:()=>{
+      f.name=(f.sei+' '+f.mei).trim();
+      const e=validateInfo(f);
+      if(Object.keys(e).length){kit.show(e);return;}
+      const snap=cs.snap||{};
+      const r=store.update(dd=>{
+        const mm=menuOf(dd,cs.menuId);
+        if(!mm||!mm.visible)return {ok:false,back:1,msg:'選んだメニューが変更されたため、もう一度お選びください。'};
+        if(mm.price!==snap.price||mm.minutes!==snap.minutes)return {ok:false,back:1,msg:'メニューの料金か所要時間が変更されたため、もう一度お選びください。'};
+        if(cs.staff!=='any'){const st=dd.settings.staff.find(x=>x.id===cs.staff);if(!st||!st.visible)return {ok:false,back:2,msg:'選んだ担当が変更されたため、もう一度お選びください。'};}
+        const rr=tryAdd(dd,{date:cs.date,start:cs.start,menu:mm,staff:cs.staff,pool:dd.settings.staff.filter(x=>x.visible),lead:60,info:f,source:'web'});
+        if(!rr.ok){rr.back=3;rr.msg='選んだ日時は、ほかの方のご予約で埋まってしまいました。別の日時をお選びください。';}
+        return rr;
+      });
+      if(r.saveFailed){toast('保存できませんでした',true);return;}
+      if(!r.ok){
+        cs.step=r.back;cs.start=null;cs.notice=r.msg;
+        if(r.back<=2)cs.date=null;
+        if(r.back===1)cs.menuId=null;
+        render();window.scrollTo(0,0);return;
+      }
+      cs.doneAny=cs.staff==='any';cs.done=r.booking;render();window.scrollTo(0,0);}},'予約を確定する'));
+    col.append(body,bar);root.append(col);return;
+  }
+  body.append(foot());
+  if(bar)body.classList.add('hasbar');
+  col.append(body);
+  if(bar)col.append(bar);
+  root.append(col);
+}
+
+/* ================= 予約の確認・キャンセル ================= */
+let ck={code:'',phone:'',id:null,missed:false,msg:''};
+const cancelLate=b=>startDate(b.date,b.start).getTime()-Date.now()<24*3600*1000;
+function viewCheck(root){
+  const d=store.get();
+  const col=h('div',{class:'cust'}),body=h('div',{class:'pbody'});
+  col.append(custHead(()=>{location.hash='#/';}));
+  body.append(h('h2',{class:'h2'},'予約の確認・キャンセル'),h('p',{class:'hint'},'予約番号と、ご予約の時の電話番号を入れてください'));
+  const code=h('input',{class:'in',type:'text',id:'c-code',autocomplete:'off',value:ck.code,placeholder:'例 HD-7K3P',oninput:e=>{ck.code=e.target.value;}});
+  const phone=h('input',{class:'in',type:'tel',id:'c-phone',inputmode:'tel',value:ck.phone,placeholder:'電話番号',oninput:e=>{ck.phone=e.target.value;}});
+  body.append(h('form',{novalidate:'',onsubmit:e=>{
+    e.preventDefault();
+    const b=store.findBooking(ck.code,ck.phone);
+    ck.id=b?b.id:null;ck.missed=!b;ck.msg='';render();}},
+    h('div',{class:'f1',style:'padding-top:20px'},h('label',{for:'c-code',class:'lab'},'予約番号'),code),
+    h('div',{class:'f1'},h('label',{for:'c-phone',class:'lab'},'電話番号'),phone),
+    h('div',{class:'sbtn',style:'position:static;transform:none;width:auto;box-shadow:none;padding:18px 16px 0'},h('button',{type:'submit'},'確認する'))));
+  if(ck.missed)body.append(h('p',{class:'notice',role:'alert'},'見つかりませんでした。予約番号と電話番号をお確かめください。'));
+  if(ck.msg)body.append(h('p',{class:'notice',role:'status'},ck.msg));
+  const b=ck.id?d.bookings.find(x=>x.id===ck.id):null;
+  if(b){
+    body.append(h('div',{class:'sech'},h('b',null,'ご予約の内容'),badge(b.status)),rcard(bookingRows(d,b)));
+    if(b.status==='reserved'){
+      const can=!cancelLate(b);
+      if(can)body.append(h('button',{class:'gbtn danger',type:'button',onclick:()=>{
+        const nb=store.get().bookings.find(x=>x.id===b.id);
+        if(!nb||nb.status!=='reserved'||cancelLate(nb)){ck.msg='';render();return;}
+        confirmDialog('この予約をキャンセルします。よろしいですか？','予約をキャンセルする',()=>{
+          const r=store.update(dd=>{
+            const x=dd.bookings.find(y=>y.id===b.id);
+            if(!x||x.status!=='reserved')return {ok:false,msg:'この予約は、すでに状態が変わっています。'};
+            if(cancelLate(x))return {ok:false,late:true};
+            x.status='cancelled';
+          });
+          if(!r.ok){ck.msg=r.late?'ご予約の24時間前を過ぎたキャンセルは、お電話でご連絡ください（'+SHOP_TEL+'）':(r.saveFailed?'保存できませんでした':r.msg);render();return;}
+          ck.msg='予約をキャンセルしました。';render();});}},'予約をキャンセルする'));
+      else body.append(h('p',{class:'notice'},'ご予約の24時間前を過ぎたキャンセルは、お電話でご連絡ください（'+SHOP_TEL+'）'));
+    }
+  }
+  body.append(foot());
+  col.append(body);root.append(col);
+}
+
+/* ================= お店の管理画面 ================= */
+const ad={tab:'home',view:'week',calDate:todayKey(),mini:null,hidStaff:{},hidMenu:{},q:'',filterOpen:false,outOpen:false,list:{period:'7',status:'all',staff:'all',q:''},custQ:''};
+const HOUR=56,PAD=8;
+const MENU_COLORS=['#C653C9','#E06A8E','#E8703A','#4A5E9C','#3E9C7A','#8E6BD8','#D9A21B','#2E9BB5','#B5533C','#7A8B2E'];
+const mcolor=(d,id)=>{const i=d.settings.menus.findIndex(m=>m.id===id);return i<0?'#6b7280':MENU_COLORS[i%MENU_COLORS.length];};
+function outsideHours(s,b){return dayClosed(s,b.date)||b.start<tmin(s.open)||b.end>tmin(s.close);}
+const weekStart=k=>addDays(k,-pdate(k).getDay());
+function matchTokens(b,toks){
+  if(!toks.length)return true;
+  const hay=[b.name,b.name.replace(/\s/g,''),b.kana,b.kana.replace(/\s/g,''),b.phone,digits(b.phone),b.code].join(' ').normalize('NFKC').toLowerCase();
+  return toks.every(k=>hay.indexOf(k)>=0);
+}
+const rerender=()=>{const y=window.scrollY;render();window.scrollTo(0,y);};
+
+function viewAdmin(root){
+  if(!store.isLoggedIn()){viewLogin(root);return;}
+  const d=store.get();
+  const w=h('div',{class:'adm'});
+  const tabs=[['home','ホーム'],['cal','カレンダー'],['list','予約一覧'],['cust','お客様'],['set','設定']];
+  const bell=h('button',{class:'cbtn',type:'button','aria-label':'お知らせ',onclick:()=>{
+    const dd=store.get(),n=outsideIds(dd).length;
+    toast(n?'お知らせ：営業時間外・お休みの日になっている予約が'+n+'件あります（カレンダーで確認できます）':'新しいお知らせはありません');}},ico('bell'));
+  const person=h('button',{class:'cbtn',type:'button','aria-label':'アカウント',onclick:e=>{e.stopPropagation();popMenu(e.currentTarget,[['ログアウト',()=>{store.logout();render();}]]);}},ico('person'));
+  w.append(h('div',{class:'atabs',role:'tablist'},tabs.map(t=>h('button',{type:'button',role:'tab',class:'atab'+(ad.tab===t[0]?' on':''),'aria-selected':ad.tab===t[0]?'true':'false',onclick:()=>{ad.tab=t[0];render();window.scrollTo(0,0);}},t[1])),h('span',{class:'sp'}),bell,person));
+  if(ad.tab==='home')w.append(viewHome(d));
+  else if(ad.tab==='cal')w.append(viewCal(d));
+  else if(ad.tab==='list')w.append(segRow('予約一覧'),h('div',{class:'apad'},viewList(d)));
+  else if(ad.tab==='cust')w.append(h('div',{class:'apad'},h('h2',null,'お客様'),viewCustomers(d)));
+  else w.append(h('div',{class:'apad'},viewSettings(d)));
+  w.append(foot());
+  root.append(w);
+}
+function segEl(){
+  return h('div',{class:'seg'},
+    h('button',{type:'button',class:ad.tab==='cal'?'on':'',onclick:()=>{ad.tab='cal';render();}},'カレンダー'),
+    h('button',{type:'button',class:ad.tab==='list'?'on':'',onclick:()=>{ad.tab='list';render();}},'予約一覧'));
+}
+function segRow(title){
+  return h('div',{class:'tools'},h('span',{class:'ttl',style:'margin-left:0'},title),segEl(),h('span',{class:'sp'}),
+    h('button',{class:'addbtn',type:'button',onclick:()=>showAdd({})},'＋ 予約を追加'));
+}
+function viewLogin(root){
+  let id='',pw='';
+  const msg=h('p',{class:'err',role:'alert'});
+  const form=h('form',{class:'login',novalidate:'',onsubmit:e=>{
+    e.preventDefault();
+    if(store.login(id.trim(),pw)){render();}else{msg.textContent='IDかパスワードが違います';}}},
+    h('h2',null,'お店の管理画面'),
+    h('p',{class:'notice'},'サンプル用：ID demo／パスワード demo'),
+    h('div',{class:'fld'},h('label',{for:'l-id'},'ID'),h('input',{type:'text',id:'l-id',autocomplete:'username',oninput:e=>{id=e.target.value;}})),
+    h('div',{class:'fld'},h('label',{for:'l-pw'},'パスワード'),h('input',{type:'password',id:'l-pw',autocomplete:'current-password',oninput:e=>{pw=e.target.value;}}),msg),
+    h('button',{class:'btn pri',type:'submit',style:'width:100%;min-height:44px'},'ログイン'));
+  root.append(h('div',{class:'loginbg'},form,foot()));
+}
+
+/* ---- ホーム ---- */
+function viewHome(d){
+  const t0=todayKey(),ym=t0.slice(0,7),end7=addDays(t0,6);
+  const mon=d.bookings.filter(b=>b.date.slice(0,7)===ym);
+  const sales=mon.filter(isActive).reduce((a,b)=>a+b.price,0);
+  const canc=mon.filter(b=>b.status==='cancelled'||b.status==='noshow').length;
+  const rate=mon.length?Math.round(canc/mon.length*1000)/10:0;
+  const card=(l,v,u)=>h('div',{class:'stat'},h('small',null,l),h('b',null,v,h('i',null,u)));
+  const today=d.bookings.filter(b=>b.date===t0).sort((a,b)=>a.start-b.start);
+  return h('div',{class:'apad'},
+    h('div',{class:'cards4'},
+      card('今日の予約',d.bookings.filter(b=>isActive(b)&&b.date===t0).length,'件'),
+      card('この7日間の予約',d.bookings.filter(b=>isActive(b)&&b.date>=t0&&b.date<=end7).length,'件'),
+      card('今月の売上見込み',sales.toLocaleString('ja-JP'),'円'),
+      card('今月のキャンセル率',rate,'%')),
+    h('h2',null,'今日の予約　'+dlabel(t0)),
+    today.length?h('div',{class:'tw'},h('table',null,
+      h('thead',null,h('tr',null,['時間','お客様','メニュー','担当','状態','受付'].map(x=>h('th',null,x)))),
+      h('tbody',null,today.map(b=>h('tr',{tabindex:'0',onclick:()=>showDetail(b.id),onkeydown:e=>{if(e.key==='Enter')showDetail(b.id);}},
+        h('td',null,ttxt(b.start)+'〜'+ttxt(b.end)),h('td',null,b.name,h('small',null,b.kana)),h('td',null,b.menuName),
+        h('td',null,staffName(d,b.staffId)),h('td',null,badge(b.status)),h('td',null,b.source==='phone'?'電話':'Web')))))):h('p',{class:'empty panel'},'今日の予約はありません'));
+}
+
+/* ---- カレンダー（週・日） ---- */
+function layoutLanes(list){
+  const res=[];let cl=[],end=-1;
+  const flush=()=>{
+    const ends=[];
+    cl.forEach(x=>{let l=ends.findIndex(e=>e<=x.b.start);if(l<0){l=ends.length;ends.push(0);}ends[l]=x.b.end;x.l=l;});
+    cl.forEach(x=>res.push({b:x.b,lane:x.l,n:ends.length}));cl=[];
+  };
+  list.forEach(b=>{if(cl.length&&b.start>=end){flush();end=-1;}cl.push({b:b});end=Math.max(end,b.end);});
+  if(cl.length)flush();
+  return res;
+}
+function viewCal(d){
+  const s=d.settings,t0=todayKey(),view=ad.view,cur=ad.calDate,box=h('div');
+  const days=view==='week'?[0,1,2,3,4,5,6].map(i=>addDays(weekStart(cur),i)):[cur];
+  const step=view==='week'?7:1;
+  const go=k=>{ad.calDate=k;ad.mini=null;render();};
+  const tdate=pdate(view==='week'?addDays(weekStart(cur),3):cur);
+  const title=tdate.getFullYear()+'年'+(tdate.getMonth()+1)+'月'+(view==='day'?tdate.getDate()+'日（'+WD[tdate.getDay()]+'）':'');
+  const sel=h('select',{class:'sel','aria-label':'表示',value:view,onchange:e=>{ad.view=e.target.value;render();}},h('option',{value:'week'},'週'),h('option',{value:'day'},'日'));
+  box.append(h('div',{class:'tools'},
+    h('button',{class:'pill',type:'button',onclick:()=>go(t0)},'今日'),
+    h('button',{class:'arr',type:'button','aria-label':'前へ',onclick:()=>go(addDays(cur,-step))},'‹'),
+    h('button',{class:'arr',type:'button','aria-label':'次へ',onclick:()=>go(addDays(cur,step))},'›'),
+    h('span',{class:'ttl'},title),
+    h('input',{type:'date',class:'dsel',value:cur,'aria-label':'日付を選ぶ',onchange:e=>{if(validDate(e.target.value))go(e.target.value);}}),
+    segEl(),h('span',{class:'sp'}),
+    h('button',{class:'fbtn',type:'button',onclick:()=>{ad.filterOpen=!ad.filterOpen;rerender();}},'絞り込み'),
+    sel,
+    h('button',{class:'cbtn',type:'button','aria-label':'お客様を探す',onclick:()=>{ad.filterOpen=true;rerender();const q=document.getElementById('cal-q');if(q)q.focus();}},ico('srch')),
+    h('button',{class:'cbtn',type:'button','aria-label':'設定を開く',onclick:()=>{ad.tab='set';render();window.scrollTo(0,0);}},ico('gear')),
+    h('button',{class:'addbtn',type:'button',onclick:()=>showAdd({date:view==='day'||days.indexOf(t0)<0?cur:t0})},'＋ 予約を追加')));
+  const noteHold=h('div');
+  box.append(noteHold);
+  if(view==='day'&&dayClosed(s,cur))box.append(h('div',{class:'info'},s.holidays.indexOf(cur)>=0?'この日は臨時休業日です':'この日は定休日です'));
+  box.append(h('div',{class:'info'},'帯を押すと詳細、空いた枠を押すと予約を追加　｜　灰色の地＝過ぎた時間　｜　✓＝来店済み　｜　斜線の帯（右端）＝キャンセル・無断キャンセル　｜　帯の色＝メニュー'));
+  // 絞り込み（右の欄）
+  const rp=h('div',{class:'rp'+(ad.filterOpen?' open':'')});
+  const gridHold=h('div');
+  const fill=()=>{
+    const dd=store.get(),toks=ad.q.normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean);
+    const vis=b=>!ad.hidStaff[b.staffId]&&!ad.hidMenu[b.menuId]&&matchTokens(b,toks);
+    gridHold.replaceChildren(buildGrid(dd,days,view,vis));
+    // 営業時間外・お休みの日の予約（右の欄の絞り込みに合わせる）
+    const outs=dd.bookings.filter(b=>days.indexOf(b.date)>=0&&outsideHours(dd.settings,b)&&vis(b)).sort((a,b)=>a.date===b.date?a.start-b.start:(a.date<b.date?-1:1));
+    noteHold.replaceChildren();
+    if(outs.length){
+      const bar=h('div',{class:'info warn'},h('span',null,'営業時間外・お休みの日の予約 '+outs.length+'件'),
+        h('button',{class:'btn sm',type:'button',onclick:()=>{ad.outOpen=!ad.outOpen;fill();}},ad.outOpen?'閉じる':'見る'));
+      if(ad.outOpen)bar.append(h('div',{class:'chips'},outs.map(b=>h('button',{type:'button',class:'btn sm',onclick:()=>showDetail(b.id)},dshort(b.date)+' '+ttxt(b.start)+'〜'+ttxt(b.end)+' '+b.name+'・'+b.menuName+'・'+STATUS[b.status]))));
+      noteHold.append(bar);
+    }
+  };
+  // 月の小さなカレンダー
+  const ym=ad.mini||cur.slice(0,7),y0=Number(ym.slice(0,4)),m0=Number(ym.slice(5,7));
+  const lead=new Date(y0,m0-1,1).getDay(),dim=new Date(y0,m0,0).getDate(),rows=Math.ceil((lead+dim)/7);
+  const g=h('div',{class:'g'},WD.map(x=>h('div',{class:'w'},x)));
+  const ws=weekStart(cur);
+  for(let i=0;i<rows*7;i++){
+    const k=dkey(new Date(y0,m0-1,1-lead+i));
+    const cls=[];if(k.slice(0,7)!==ym)cls.push('o');if(k===t0)cls.push('t');
+    if(view==='week'&&k>=ws&&k<=addDays(ws,6))cls.push('wk');
+    if(view==='day'&&k===cur)cls.push('sel');
+    g.append(h('button',{type:'button',class:cls.join(' '),'aria-label':dlabel(k),onclick:()=>{ad.calDate=k;ad.mini=k.slice(0,7);rerender();}},String(pdate(k).getDate())));
+  }
+  const mv=n=>{const dt=new Date(y0,m0-1+n,1);ad.mini=dkey(dt).slice(0,7);rerender();};
+  rp.append(h('div',{class:'mini'},h('div',{class:'mh'},h('button',{type:'button','aria-label':'前の月',onclick:()=>mv(-1)},'‹'),y0+'年'+m0+'月',h('button',{type:'button','aria-label':'次の月',onclick:()=>mv(1)},'›')),g));
+  rp.append(h('label',{class:'srch'},ico('srch'),h('input',{type:'text',id:'cal-q','aria-label':'お客様を探す',placeholder:'お客様を探す',value:ad.q,oninput:e=>{ad.q=e.target.value;fill();}})));
+  const ckb=(label,color,state,on)=>{
+    const i=h('i',{class:state==='on'?'on':state==='part'?'part':'',style:state!=='off'&&color?'background:'+color:null});
+    return h('button',{class:'ck',type:'button','aria-pressed':state==='on'?'true':state==='part'?'mixed':'false',onclick:on},i,label);
+  };
+  const nHid=d.settings.staff.filter(x=>ad.hidStaff[x.id]).length,allSt=nHid===0?'on':nHid===d.settings.staff.length?'off':'part';
+  rp.append(h('div',null,h('h4',null,'担当'),
+    ckb('すべて','#1a1a1a',allSt,()=>{const hide=allSt==='on';d.settings.staff.forEach(x=>{ad.hidStaff[x.id]=hide;});rerender();}),
+    d.settings.staff.map(x=>ckb(x.name,'#1a1a1a',ad.hidStaff[x.id]?'off':'on',()=>{ad.hidStaff[x.id]=!ad.hidStaff[x.id];rerender();}))));
+  rp.append(h('div',null,h('h4',null,'メニュー'),
+    d.settings.menus.map(m=>ckb(m.name,mcolor(d,m.id),ad.hidMenu[m.id]?'off':'on',()=>{ad.hidMenu[m.id]=!ad.hidMenu[m.id];rerender();}))));
+  box.append(h('div',{class:'amain'},h('div',{class:'acal'},gridHold),rp));
+  fill();
+  return box;
+}
+function buildGrid(d,days,view,vis){
+  const s=d.settings,o=tmin(s.open),c=tmin(s.close),H=PAD*2+(c-o)/60*HOUR,t0=todayKey();
+  const now=new Date(),nowMin=now.getHours()*60+now.getMinutes();
+  const cols=view==='week'
+    ?days.map(k=>({date:k,staffId:null,closed:dayClosed(s,k)}))
+    :s.staff.filter(st=>!ad.hidStaff[st.id]).map(st=>({date:days[0],staffId:st.id,closed:dayClosed(s,days[0]),name:st.name}));
+  if(!cols.length)return h('p',{class:'empty'},'表示する担当が選ばれていません（右の欄の「担当」で選べます）');
+  const head=h('div',{class:'chead'},h('div'),cols.map(col=>{
+    if(view==='day')return h('div',{class:'c'},h('span',{class:'sn'},col.name));
+    const dd=pdate(col.date);
+    return h('div',{class:'c'+(col.date===t0?' today':'')},
+      h('button',{class:'dn',type:'button','aria-label':dlabel(col.date)+'を日で見る',onclick:()=>{ad.view='day';ad.calDate=col.date;ad.mini=null;render();}},dd.getDate(),h('small',null,'（'+WD[dd.getDay()]+'）')),
+      col.closed?h('span',{class:'off'},s.closedWeekdays.indexOf(dd.getDay())>=0?'定休日':'休業日'):null);
+  }));
+  const body=h('div',{class:'cbody',style:'height:'+H+'px'});
+  const tcol=h('div',{class:'tcol'});
+  for(let t=o;t<=c;t+=60)tcol.append(h('b',{style:'top:'+(PAD+(t-o)/60*HOUR)+'px'},ttxt(t)));
+  body.append(tcol);
+  cols.forEach(col=>{
+    const el=h('div',{class:'dcol'+(col.date===t0?' today':'')+(col.closed?' closed':'')});
+    if(!col.closed){
+      const pastH=col.date<t0?H:col.date===t0?Math.max(0,Math.min(H,PAD+(nowMin-o)/60*HOUR)):0;
+      if(pastH>0)el.append(h('div',{class:'past',style:'height:'+pastH+'px'}));
+      const bl=d.bookings.filter(b=>b.date===col.date&&(col.staffId==null||b.staffId===col.staffId)&&!outsideHours(s,b)&&vis(b));
+      const inact=bl.filter(b=>!isActive(b)).sort((a,b)=>a.start-b.start||a.end-b.end);
+      const cxl=layoutLanes(inact),cxn=cxl.reduce((m2,x)=>Math.max(m2,x.n),0);
+      const layer=h('div',{class:'lanes',style:'right:'+Math.max(16,4+cxn*14)+'px'});
+      layoutLanes(bl.filter(isActive).sort((a,b)=>a.start-b.start||a.end-b.end)).forEach(x=>{
+        const b=x.b,top=PAD+(b.start-o)/60*HOUR,ht=Math.max(24,(b.end-b.start)/60*HOUR-1);
+        const lab=b.name+' '+ttxt(b.start)+' '+b.menuName+' '+STATUS[b.status];
+        const mk=b.status==='visited'?'✓ ':'';
+        const el2=h('button',{type:'button',class:'bk',style:'top:'+top+'px;height:'+ht+'px;left:calc('+x.lane+'*100%/'+x.n+' + 1px);width:calc(100%/'+x.n+' - 2px);background:'+mcolor(d,b.menuId),'aria-label':lab,onclick:()=>showDetail(b.id)},
+          b.minutes<60?h('div',null,mk+b.menuName+' '+ttxt(b.start)+' '+b.name):[h('div',null,mk+b.menuName),h('div',null,ttxt(b.start)),h('div',null,b.name)]);
+        layer.append(el2);
+      });
+      el.append(layer);
+      cxl.forEach(x=>{
+        const b=x.b,top=PAD+(b.start-o)/60*HOUR,ht=Math.max(24,(b.end-b.start)/60*HOUR-1),lab=b.name+' '+ttxt(b.start)+' '+b.menuName+' '+STATUS[b.status];
+        el.append(h('button',{type:'button',class:'bk cx',title:lab,'aria-label':lab,style:'top:'+top+'px;height:'+ht+'px;right:'+(2+x.lane*14)+'px',onclick:()=>showDetail(b.id)}));
+      });
+      if(col.date===t0&&nowMin>=o&&nowMin<=c)el.append(h('div',{class:'now',style:'top:'+(PAD+(nowMin-o)/60*HOUR)+'px'}));
+      // 空いた30分の枠（見えないボタン。Tabで選んでEnterで追加できる）
+      for(let t=o;t+30<=c;t+=30){
+        if(startDate(col.date,t).getTime()<Date.now())continue;
+        const dd2=pdate(col.date);
+        el.append(h('button',{type:'button',class:'slotb',style:'top:'+(PAD+(t-o)/60*HOUR)+'px;height:'+(HOUR/2)+'px',
+          'aria-label':(dd2.getMonth()+1)+'月'+dd2.getDate()+'日 '+ttxt(t)+(col.name?' '+col.name:'')+' 予約を追加',
+          onclick:()=>showAdd({date:col.date,start:t,staffId:col.staffId||undefined})}));
+      }
+      el.addEventListener('click',e=>{
+        if(e.target.closest('.bk')||e.target.closest('.slotb'))return;
+        const y=e.clientY-el.getBoundingClientRect().top-PAD;
+        if(y<0)return;
+        const min=o+Math.floor(y/HOUR*2)*30;
+        if(min+30>c)return;
+        if(startDate(col.date,min).getTime()<Date.now()){toast('過ぎた時間には予約を追加できません',true);return;}
+        showAdd({date:col.date,start:min,staffId:col.staffId||undefined});
+      });
+    }
+    body.append(el);
+  });
+  for(let t=o;t<=c;t+=30)body.append(h('div',{class:'hl'+((t-o)%60===0?'':' h'),style:'top:'+(PAD+(t-o)/60*HOUR)+'px'}));
+  return h('div',{class:'cscroll'},h('div',{class:'cgrid',style:'--n:'+cols.length},head,body));
+}
+
+/* ---- 予約一覧 ---- */
+function filteredBookings(d){
+  const f=ad.list,t0=todayKey(),ym=t0.slice(0,7),end7=addDays(t0,6);
+  const toks=f.q.normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean);
+  return d.bookings.filter(b=>{
+    if(f.period==='today'&&b.date!==t0)return false;
+    if(f.period==='7'&&(b.date<t0||b.date>end7))return false;
+    if(f.period==='month'&&b.date.slice(0,7)!==ym)return false;
+    if(f.status!=='all'&&b.status!==f.status)return false;
+    if(f.staff!=='all'&&b.staffId!==f.staff)return false;
+    if(toks.length){
+      const hay=[b.name,b.name.replace(/\s/g,''),b.kana,b.kana.replace(/\s/g,''),b.phone,digits(b.phone),b.code].join(' ').normalize('NFKC').toLowerCase();
+      if(!toks.every(k=>hay.indexOf(k)>=0))return false;
+    }
+    return true;
+  }).sort((a,b)=>a.date===b.date?a.start-b.start:(a.date<b.date?-1:1));
+}
+function csvCell(v){
+  let s=String(v==null?'':v);
+  if(/^[=+\-@\t\r＝＋－＠]/.test(s))s="'"+s;
+  return '"'+s.replace(/"/g,'""')+'"';
+}
+function buildCsv(d,list){
+  const head=['予約番号','日付','開始','終了','お客様名','フリガナ','電話','メール','メニュー','料金','担当','状態','受付','ご来店','ご要望','お店のメモ'];
+  const rows=list.map(b=>[b.code,b.date,ttxt(b.start),ttxt(b.end),b.name,b.kana,b.phone,b.email,b.menuName,b.price,staffName(d,b.staffId),STATUS[b.status],b.source==='phone'?'電話':'Web',b.visit,b.note,b.shopMemo]);
+  return '﻿'+[head].concat(rows).map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
+}
+function downloadCsv(text){
+  const url=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
+  const a=h('a',{href:url,download:'予約一覧_'+todayKey().replace(/-/g,'')+'.csv'});
+  document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function viewList(d){
+  const box=h('div'),f=ad.list;
+  const res=h('div');
+  function fill(){
+    const dd=store.get(),list=filteredBookings(dd);
+    res.replaceChildren(h('p',{class:'sub2'},list.length+'件'));
+    if(!list.length){res.append(h('p',{class:'empty panel'},'条件に合う予約はありません'));return;}
+    res.append(h('div',{class:'tw'},h('table',null,
+      h('thead',null,h('tr',null,['日時','お客様','メニュー','担当','状態','受付'].map(x=>h('th',null,x)))),
+      h('tbody',null,list.map(b=>h('tr',{tabindex:'0',onclick:()=>showDetail(b.id),onkeydown:e=>{if(e.key==='Enter')showDetail(b.id);}},
+        h('td',null,dshort(b.date),h('small',null,ttxt(b.start)+'〜'+ttxt(b.end))),
+        h('td',null,b.name,h('small',null,b.kana)),
+        h('td',null,b.menuName),h('td',null,staffName(dd,b.staffId)),h('td',null,badge(b.status)),h('td',null,b.source==='phone'?'電話':'Web')))))));
+  }
+  const sel=(opts,val,on,label)=>h('select',{'aria-label':label,value:val,onchange:e=>{on(e.target.value);fill();}},opts.map(o=>h('option',{value:o[0]},o[1])));
+  box.append(h('div',{class:'bar'},
+    sel([['today','今日'],['7','この7日'],['month','今月'],['all','すべて']],f.period,v=>{f.period=v;},'期間'),
+    sel([['all','状態：すべて']].concat(STATUS_KEYS.map(k=>[k,STATUS[k]])),f.status,v=>{f.status=v;},'状態'),
+    sel([['all','担当：すべて']].concat(d.settings.staff.map(x=>[x.id,x.name])),f.staff,v=>{f.staff=v;},'担当'),
+    h('input',{type:'text',class:'grow',placeholder:'名前・フリガナ・電話・予約番号で探す','aria-label':'言葉で探す',value:f.q,oninput:e=>{f.q=e.target.value;fill();}}),
+    h('button',{class:'btn sm',type:'button',onclick:()=>{const dd=store.get();downloadCsv(buildCsv(dd,filteredBookings(dd)));}},'CSVで出す'),
+    h('button',{class:'btn sm pri',type:'button',onclick:()=>showAdd({})},'＋ 予約を追加')));
+  box.append(res);fill();
+  return box;
+}
+
+/* ---- お客様 ---- */
+function viewCustomers(d){
+  const box=h('div'),res=h('div');
+  function fill(){
+    const dd=store.get(),t0=todayKey(),g={};
+    dd.bookings.forEach(b=>{const k=digits(b.phone);(g[k]=g[k]||[]).push(b);});
+    const toks=ad.custQ.normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean);
+    const rows=Object.keys(g).map(k=>{
+      const l=g[k].slice().sort((a,b)=>a.date===b.date?a.start-b.start:(a.date<b.date?-1:1)),last=l[l.length-1];
+      const v=l.filter(b=>b.status==='visited');
+      const nx=l.filter(b=>b.status==='reserved'&&startDate(b.date,b.start).getTime()>Date.now())[0];
+      return {key:k,list:l,name:last.name,kana:last.kana,phone:last.phone,visits:v.length,lastVisit:v.length?v[v.length-1].date:'',next:nx?nx.date:'',cancels:l.filter(b=>b.status==='cancelled'||b.status==='noshow').length};
+    }).filter(r=>{
+      if(!toks.length)return true;
+      const hay=[r.name,r.name.replace(/\s/g,''),r.kana,r.kana.replace(/\s/g,''),r.phone,r.key].join(' ').normalize('NFKC').toLowerCase();
+      return toks.every(t=>hay.indexOf(t)>=0);
+    }).sort((a,b)=>a.kana<b.kana?-1:a.kana>b.kana?1:0);
+    res.replaceChildren(h('p',{class:'sub2'},rows.length+'人'));
+    if(!rows.length){res.append(h('p',{class:'empty panel'},'該当するお客様はいません'));return;}
+    res.append(h('div',{class:'tw'},h('table',null,
+      h('thead',null,h('tr',null,['お名前','電話','来店回数（来店済み）','最後の来店日','次の予約日','キャンセル回数'].map(x=>h('th',null,x)))),
+      h('tbody',null,rows.map(r=>h('tr',{tabindex:'0',onclick:()=>showCustomer(r.key),onkeydown:e=>{if(e.key==='Enter')showCustomer(r.key);}},
+        h('td',null,r.name,h('small',null,r.kana)),h('td',null,r.phone),h('td',null,r.visits+'回'),
+        h('td',null,r.lastVisit?dshort(r.lastVisit):'—'),h('td',null,r.next?dshort(r.next):'—'),h('td',null,r.cancels+'回')))))));
+  }
+  box.append(h('div',{class:'bar'},h('input',{type:'text',class:'grow',placeholder:'名前・フリガナ・電話で探す','aria-label':'言葉で探す',value:ad.custQ,oninput:e=>{ad.custQ=e.target.value;fill();}})));
+  box.append(res);fill();
+  return box;
+}
+function historyTable(list,d){
+  return h('div',{class:'tw'},h('table',{style:'min-width:420px'},
+    h('thead',null,h('tr',null,['日付','メニュー','状態'].map(x=>h('th',null,x)))),
+    h('tbody',null,list.map(b=>h('tr',{tabindex:'0',onclick:()=>showDetail(b.id),onkeydown:e=>{if(e.key==='Enter')showDetail(b.id);}},
+      h('td',null,dshort(b.date)+' '+ttxt(b.start)),h('td',null,b.menuName),h('td',null,badge(b.status)))))));
+}
+function showCustomer(key){
+  const d=store.get();
+  const l=d.bookings.filter(b=>digits(b.phone)===key).sort((a,b)=>a.date===b.date?b.start-a.start:(a.date<b.date?1:-1));
+  if(!l.length)return;
+  openModal([h('h2',null,l[0].name+'さんの予約の履歴'),h('p',{class:'sub2'},l[0].kana+'　'+l[0].phone),historyTable(l,d),
+    h('div',{class:'nav'},h('button',{class:'btn',type:'button',onclick:closeModal},'閉じる'))],'お客様の履歴');
+}
+
+/* ---- 予約の詳細 ---- */
+function showDetail(id){
+  const d=store.get(),b=d.bookings.find(x=>x.id===id);
+  if(!b)return;
+  const memo=h('textarea',{id:'d-memo','aria-label':'お店のメモ',value:b.shopMemo||''});
+  const setStatus=k=>{
+    const r=store.update(dd=>{
+      const x=dd.bookings.find(y=>y.id===id);
+      if(!x)return {ok:false,msg:'予約が見つかりません'};
+      if((k==='reserved'||k==='visited')&&!isActive(x)&&dd.bookings.some(o=>o.id!==x.id&&isActive(o)&&o.staffId===x.staffId&&o.date===x.date&&o.start<x.end&&x.start<o.end))
+        return {ok:false,msg:'同じ担当の同じ時間に別の予約があるため、「'+STATUS[k]+'」には戻せません'};
+      x.status=k;
+    });
+    if(!r.ok){toast(r.msg,true,4000);return;}
+    render();showDetail(id);toast('状態を「'+STATUS[k]+'」にしました');
+  };
+  const here=startDate(b.date,b.start).getTime();
+  const past=d.bookings.filter(x=>x.id!==b.id&&digits(x.phone)===digits(b.phone)&&startDate(x.date,x.start).getTime()<here)
+    .sort((a,c)=>a.date===c.date?c.start-a.start:(a.date<c.date?1:-1));
+  openModal([
+    h('h2',null,'予約 '+b.code+'　',badge(b.status)),
+    h('dl',{class:'kv'},[
+      ['予約番号',b.code],['日時',dlabel(b.date)+' '+ttxt(b.start)+'〜'+ttxt(b.end)],['メニュー',b.menuName+'（'+b.minutes+'分）'],['担当',staffName(d,b.staffId)],
+      ['料金（税込）',yen(b.price)],['お名前',b.name+'（'+b.kana+'）'],['電話番号',b.phone],['メール',b.email||'—'],['ご来店',b.visit],
+      ['受付',b.source==='phone'?'電話':'Web'],['ご要望',b.note||'—'],['作った日時',dtxt(b.createdAt)]
+    ].map(r=>[h('dt',null,r[0]),h('dd',null,r[1])])),
+    h('h3',{style:'margin-top:16px'},'状態を変える'),
+    h('div',{class:'stbtns'},STATUS_KEYS.map(k=>h('button',{type:'button',class:'btn sm','aria-pressed':b.status===k?'true':'false',onclick:()=>setStatus(k)},STATUS[k]))),
+    h('div',{class:'fld'},h('label',{for:'d-memo'},'お店のメモ',h('span',{class:'opt'},'お客様には見えません')),memo),
+    h('button',{class:'btn pri sm',type:'button',onclick:()=>{const r=store.update(dd=>{const x=dd.bookings.find(y=>y.id===id);if(!x)return {ok:false,msg:'予約が見つかりません'};x.shopMemo=memo.value;});if(r.ok)toast('メモを保存しました');else toast(r.msg,true);}},'メモを保存'),
+    h('div',{class:'hist'},h('h3',null,'同じ電話番号の過去の予約'),past.length?historyTable(past,d):h('p',{class:'sub2'},'ありません')),
+    h('div',{class:'nav'},h('button',{class:'btn',type:'button',onclick:closeModal},'閉じる'))
+  ],'予約の詳細');
+}
+
+/* ---- 電話予約の追加 ---- */
+function showAdd(pre){
+  const d=store.get(),s=d.settings;
+  if(!s.menus.length)return;
+  const f={name:'',kana:'',phone:'',email:'',visit:'初めて',note:''};
+  const x={menuId:s.menus[0].id,staff:pre.staffId||'any',date:pre.date||todayKey(),start:pre.start!=null?pre.start:tmin(s.open)};
+  const kit=formKit(),o=tmin(s.open),c=tmin(s.close),opts=[];
+  kit.setLive(()=>validateInfo(f));
+  const clr=()=>['menu','staff','date','time'].forEach(k=>kit.clear(k));
+  for(let t=o;t+30<=c;t+=30)opts.push(t);
+  const body=[
+    h('h2',null,'予約を追加（電話）'),
+    kit.field('menu','メニュー',true,h('select',{id:'a-menu',value:x.menuId,onchange:e=>{x.menuId=e.target.value;clr();}},s.menus.map(m=>h('option',{value:m.id},m.name+'（'+m.minutes+'分・'+yen(m.price)+'）')))),
+    kit.field('staff','担当',true,h('select',{id:'a-staff',value:x.staff,onchange:e=>{x.staff=e.target.value;clr();}},h('option',{value:'any'},'指名なし（空いている人）'),s.staff.map(st=>h('option',{value:st.id},st.name)))),
+    kit.field('date','日付',true,h('input',{type:'date',id:'a-date',value:x.date,onchange:e=>{x.date=e.target.value;clr();}})),
+    kit.field('time','開始時刻',true,h('select',{id:'a-time',value:String(x.start),onchange:e=>{x.start=Number(e.target.value);clr();}},opts.map(t=>h('option',{value:String(t)},ttxt(t)))))
+  ].concat(infoFields(kit,f));
+  body.push(h('div',{class:'nav'},h('button',{class:'btn',type:'button',onclick:closeModal},'やめる'),h('button',{class:'btn pri grow',type:'button',onclick:()=>{
+    const errs={};
+    if(!validDate(x.date))errs.date='日付を正しく入力してください（年は4桁）';
+    else if(dayClosed(store.get().settings,x.date))errs.date='この日は定休日または臨時休業日です';
+    if(!Number.isFinite(x.start))errs.time='開始時刻を選んでください';
+    Object.assign(errs,validateInfo(f));
+    if(!Object.keys(errs).length){
+      const r=store.update(dd=>{
+        const m=dd.settings.menus.find(q=>q.id===x.menuId);
+        if(!m)return {ok:false,msg:'メニューを選んでください',key:'menu'};
+        const rr=tryAdd(dd,{date:x.date,start:x.start,menu:m,staff:x.staff,pool:dd.settings.staff,lead:0,info:f,source:'phone'});
+        if(!rr.ok)rr.key='time';
+        return rr;
+      });
+      if(r.ok){closeModal();ad.calDate=x.date;render();toast('予約を追加しました（'+r.booking.code+'）');return;}
+      if(r.saveFailed){toast('保存できませんでした',true);return;}
+      errs[r.key]=r.msg;
+    }
+    kit.show(errs);}},'予約を追加する')));
+  openModal(body,'予約を追加');
+}
+
+/* ---- 設定 ---- */
+function outsideIds(dd){const t0=todayKey();return dd.bookings.filter(b=>b.status==='reserved'&&b.date>=t0&&outsideHours(dd.settings,b)).map(b=>b.id);}
+function viewSettings(d){
+  const s=d.settings,box=h('div');
+  // 変えた内容をすぐ保存する。お休み・営業時間外になる予約が増えたら知らせる（変更は止めない）
+  const save=(fn,msg,redraw)=>{
+    const r=store.update(dd=>{
+      const before=outsideIds(dd);
+      const x=fn(dd.settings);
+      if(x&&x.ok===false)return x;
+      return {ok:true,affected:outsideIds(dd).filter(i=>before.indexOf(i)<0).length};
+    });
+    if(!r.ok){toast(r.saveFailed?'保存できませんでした':r.msg,true,3500);render();return false;}
+    if(r.affected>0)warn('この変更で、お休み・営業時間外になる予約が'+r.affected+'件あります。お客様へのご連絡が必要です');
+    else toast(msg||'保存しました');
+    if(redraw)render();
+    return true;
+  };
+  const times=[];for(let m=360;m<=1380;m+=30)times.push(ttxt(m));
+  const tsel=(val,label,on)=>h('select',{'aria-label':label,value:val,style:'width:auto',onchange:e=>on(e.target.value)},times.map(t=>h('option',{value:t},t)));
+  box.append(h('h2',{class:'t'},'設定'),h('p',{class:'hint',style:'margin:-6px 0 14px'},'変えた内容はすぐに保存されます'));
+  const hol=h('input',{type:'date','aria-label':'臨時休業日にする日',style:'width:auto'});
+  box.append(h('div',{class:'sec'},h('h3',null,'営業時間と休業日'),
+    h('div',{class:'bar'},'開店',tsel(s.open,'開店',v=>save(q=>{if(tmin(v)>=tmin(q.close))return {ok:false,msg:'開店は閉店より前にしてください'};q.open=v;},null,true)),
+      '閉店',tsel(s.close,'閉店',v=>save(q=>{if(tmin(v)<=tmin(q.open))return {ok:false,msg:'閉店は開店より後にしてください'};q.close=v;},null,true))),
+    h('p',{class:'hint'},'定休日（チェックした曜日）'),
+    h('div',{class:'wd'},WD.map((n,i)=>h('label',null,h('input',{type:'checkbox',checked:s.closedWeekdays.indexOf(i)>=0,onchange:e=>save(q=>{
+      const a=q.closedWeekdays.filter(v=>v!==i);if(e.target.checked)a.push(i);q.closedWeekdays=a.sort();},null,true)}),n+'曜日'))),
+    h('p',{class:'hint',style:'margin-top:14px'},'臨時休業日'),
+    h('div',{class:'bar'},hol,h('button',{class:'btn sm',type:'button',onclick:()=>{
+      const v=hol.value;
+      if(!v){toast('日付を選んでください',true);return;}
+      save(q=>{
+        if(!validDate(v))return {ok:false,msg:'日付を正しく入力してください（年は4桁）'};
+        if(q.holidays.indexOf(v)>=0)return {ok:false,msg:'その日はすでに入っています'};
+        q.holidays.push(v);q.holidays.sort();},'臨時休業日を追加しました',true);}},'＋ 休業日を追加')),
+    h('div',{class:'chips'},s.holidays.length?s.holidays.map(k=>h('span',{class:'chip'},dlabel(k),
+      h('button',{class:'btn sm',type:'button','aria-label':dlabel(k)+'を消す',onclick:()=>save(q=>{q.holidays=q.holidays.filter(v=>v!==k);},'消しました',true)},'消す'))):h('span',{class:'sub2'},'ありません'))));
+  const menuRow=m=>{
+    const upd=fn=>save(q=>{const t=q.menus.find(i=>i.id===m.id);if(t)fn(t);});
+    const chk=(ok,msg,fn)=>{if(!ok){toast(msg,true,3500);render();}else upd(fn);};
+    return h('div',{class:'row'},
+      h('input',{type:'text','aria-label':'メニュー名',maxlength:'30',value:m.name,onchange:e=>{const v=e.target.value.trim();chk(!!v,'メニュー名を入力してください',t=>{t.name=v;});}}),
+      h('select',{'aria-label':'所要時間',value:String(m.minutes),onchange:e=>upd(t=>{t.minutes=Number(e.target.value);})},[30,60,90,120,150,180,210,240].map(n=>h('option',{value:String(n)},n+'分'))),
+      h('span',{class:'yenw'},h('input',{type:'number','aria-label':'料金（円・税込）',min:'0',step:'100',value:String(m.price),onchange:e=>{const v=Number(e.target.value);chk(e.target.value!==''&&v>=0&&v<=1000000,'料金は0〜1,000,000の数字で入力してください',t=>{t.price=Math.round(v);});}}),'円'),
+      h('input',{type:'text','aria-label':'説明',class:'wide',maxlength:'60',value:m.desc,onchange:e=>upd(t=>{t.desc=e.target.value;})}),
+      h('label',null,h('input',{type:'checkbox',checked:m.visible,onchange:e=>upd(t=>{t.visible=e.target.checked;})}),'お客様に出す'));
+  };
+  box.append(h('div',{class:'sec'},h('h3',null,'メニュー'),s.menus.map(menuRow),
+    h('button',{class:'btn sm',type:'button',onclick:()=>save(q=>{q.menus.push({id:uid(),name:'新しいメニュー',minutes:60,price:3000,desc:'',visible:false});},'メニューを追加しました（名前や料金を直して「お客様に出す」にチェックしてください）',true)},'＋ メニューを追加')));
+  const staffRow=st=>{
+    const upd=fn=>save(q=>{const t=q.staff.find(i=>i.id===st.id);if(t)fn(t);});
+    return h('div',{class:'row s'},
+      h('input',{type:'text','aria-label':'担当の名前',maxlength:'20',value:st.name,onchange:e=>{const v=e.target.value.trim();if(!v){toast('名前を入力してください',true,3500);render();}else upd(t=>{t.name=v;});}}),
+      h('label',null,h('input',{type:'checkbox',checked:st.visible,onchange:e=>upd(t=>{t.visible=e.target.checked;})}),'お客様に出す'));
+  };
+  box.append(h('div',{class:'sec'},h('h3',null,'担当'),s.staff.map(staffRow),
+    h('button',{class:'btn sm',type:'button',onclick:()=>save(q=>{q.staff.push({id:uid(),name:'新しい担当',visible:false});},'担当を追加しました（名前を直して「お客様に出す」にチェックしてください）',true)},'＋ 担当を追加')));
+  box.append(h('div',{class:'sec'},h('h3',null,'サンプルのデータ'),
+    h('button',{class:'btn danger',type:'button',onclick:()=>confirmDialog('入れた予約や設定がすべて消えて、最初の見本のデータに戻ります。よろしいですか？','最初に戻す',()=>{
+      if(!store.reset()){toast('保存できませんでした',true);return;}
+      cs=newCust();ck={code:'',phone:'',id:null,missed:false,msg:''};ad.calDate=todayKey();render();toast('最初のデータに戻しました');})},'サンプルのデータを最初に戻す')));
+  return box;
+}
+
+/* ================= 画面の切り替え ================= */
+function render(){
+  const r=location.hash.replace(/^#/,'')||'/';
+  const route=r==='/check'?'check':r==='/admin'?'admin':'cust';
+  closePop();
+  document.body.setAttribute('data-theme',route==='admin'?'admin':'cust');
+  document.querySelectorAll('#band a').forEach(a=>{
+    const on=a.getAttribute('data-r')===(route==='admin'?'admin':'cust');
+    a.classList.toggle('on',on);
+    if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+  });
+  main.replaceChildren();
+  if(route==='check')viewCheck(main);else if(route==='admin')viewAdmin(main);else viewCustomer(main);
+  if(store.takeRecovered())main.prepend(h('p',{class:'notice',role:'alert',style:'max-width:1100px;margin:12px auto 0'},'保存されていたデータが読めなかったため、サンプルのデータに戻しました'));
+}
+window.addEventListener('hashchange',()=>{closeModal();if(cs.done)cs=newCust();render();window.scrollTo(0,0);});
+render();
+})();
+</script>
+</body>
+</html>
